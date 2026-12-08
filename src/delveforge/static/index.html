@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DelveForge Workbench</title>
+<style>
+  :root {
+    --bg: #0f1318;
+    --panel: #161c24;
+    --panel-alt: #1d2530;
+    --border: #2a3442;
+    --text: #e7edf5;
+    --muted: #93a1b3;
+    --accent: #e09132;
+    --accent-dim: rgba(224, 145, 50, 0.18);
+    --wall: #39d0ff;
+    --door: #ff6b4a;
+    --secret: #c678ff;
+    --pin: #f5b942;
+    --ok: #38c172;
+    --err: #ef5753;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    overflow: hidden;
+  }
+  .app {
+    display: grid;
+    grid-template-rows: 52px 42px 1fr 28px;
+    grid-template-columns: 1fr 340px;
+    height: 100vh;
+  }
+  header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.4px;
+    color: var(--accent);
+    margin-right: 8px;
+    white-space: nowrap;
+  }
+  .toolbar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    background: var(--panel-alt);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .btn, select, input[type="number"] {
+    background: #232c39;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  input[type="number"] {
+    width: 62px;
+    cursor: text;
+    padding: 4px 6px;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:disabled { opacity: 0.5; cursor: progress; }
+  .btn.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: #ffd399;
+    font-weight: 600;
+  }
+  .btn.primary {
+    background: var(--accent);
+    color: #111;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+  label.ctl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .canvas-wrap {
+    position: relative;
+    background: #0a0d11;
+    overflow: hidden;
+    user-select: none;
+  }
+  .canvas-wrap.drag-over::after {
+    content: "Drop PDF to load adventure";
+    position: absolute;
+    inset: 14px;
+    border: 2px dashed var(--accent);
+    border-radius: 10px;
+    background: rgba(15, 19, 24, 0.82);
+    color: #ffd399;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 20;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: rgba(10, 13, 17, 0.9);
+    pointer-events: auto;
+  }
+  .empty-state.hidden { display: none; }
+  .empty-box {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 28px 36px;
+    text-align: center;
+    max-width: 420px;
+    background: var(--panel);
+  }
+  aside {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .side-section {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .side-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .rooms-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .room-card {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px 10px;
+    cursor: pointer;
+  }
+  .room-card.selected { border-color: var(--accent); background: #242d3b; }
+  .room-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .room-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 99px;
+    background: #273242;
+    color: var(--muted);
+  }
+  .room-badge.pinned { background: rgba(56, 193, 114, 0.16); color: #7ce3a6; }
+  .read-aloud {
+    font-style: italic;
+    color: #d6c5a3;
+    border-left: 2px solid var(--accent);
+    padding-left: 7px;
+    margin: 5px 0;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .room-body {
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1.35;
+    max-height: 54px;
+    overflow: hidden;
+  }
+  .room-card.selected .room-body {
+    max-height: none;
+    color: var(--text);
+  }
+  .export-links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .export-links a {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+    color: var(--text);
+    background: #232c39;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 5px 6px;
+    font-size: 11.5px;
+  }
+  .export-links a:hover { border-color: var(--accent); color: #ffd399; }
+  footer {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: #0c1015;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+  .slider-badge {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    background: rgba(15, 19, 24, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 5;
+  }
+  #splitSlider { width: 140px; accent-color: var(--accent); }
+  #fileInput { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">DELVEFORGE</div>
+    <button class="btn primary" id="uploadBtn">Load PDF</button>
+    <input type="file" id="fileInput" accept=".pdf" />
+    <label class="ctl">Map:
+      <select id="candidateSelect"></select>
+    </label>
+    <div class="sep"></div>
+    <button class="btn active" data-tool="select">Select / Drag</button>
+    <button class="btn" data-tool="pin">Add Pin</button>
+    <button class="btn" data-tool="wall">Draw Wall</button>
+    <button class="btn" data-tool="portal">Draw Door</button>
+    <button class="btn" data-tool="eraser">Eraser</button>
+    <button class="btn" data-tool="scrub">Scrub Brush</button>
+    <label class="ctl">Brush px <input type="number" id="brushInput" min="4" max="80" value="16" /></label>
+    <div class="sep"></div>
+    <button class="btn" id="undoBtn">Undo</button>
+    <button class="btn" id="undoScrubBtn" disabled>Undo Scrub</button>
+    <button class="btn" id="deleteSelBtn">Delete Selected</button>
+    <button class="btn" id="fitBtn">Fit View</button>
+    <div style="flex:1"></div>
+    <button class="btn primary" id="exportBtn">Save &amp; Export</button>
+  </header>
+
+  <div class="toolbar">
+    <label class="ctl">Grid px <input type="number" id="gridInput" min="8" max="512" value="64" /></label>
+    <label class="ctl">Wall Thresh <input type="number" id="threshInput" min="10" max="245" value="95" /></label>
+    <label class="ctl">Min Thick <input type="number" id="thickInput" min="1" max="20" value="3" /></label>
+    <label class="ctl"><input type="checkbox" id="hatchCheck" checked /> Hatch Filter</label>
+    <label class="ctl"><input type="checkbox" id="deformCheck" /> Layout Deform</label>
+    <button class="btn" id="retraceBtn">Re-Trace Walls</button>
+    <div class="sep"></div>
+    <label class="ctl"><input type="checkbox" id="showGrid" checked /> Grid</label>
+    <label class="ctl"><input type="checkbox" id="snapCheck" /> Snap 1/2 Grid</label>
+    <label class="ctl"><input type="checkbox" id="showWalls" checked /> Walls</label>
+    <label class="ctl"><input type="checkbox" id="showPortals" checked /> Doors</label>
+    <label class="ctl"><input type="checkbox" id="showPins" checked /> Pins</label>
+  </div>
+
+  <div class="canvas-wrap" id="canvasWrap">
+    <canvas id="mapCanvas"></canvas>
+    <div class="slider-badge">
+      <span style="color:#ff9d76">DM Map</span>
+      <input type="range" id="splitSlider" min="0" max="100" value="50" />
+      <span style="color:#7ce3a6">Player Map</span>
+    </div>
+    <div class="empty-state" id="emptyState">
+      <div class="empty-box">
+        <div style="font-size:16px;font-weight:700;margin-bottom:6px;">No Adventure Loaded</div>
+        <div style="color:var(--muted);margin-bottom:16px;">Load or drag-and-drop a third-party RPG dungeon PDF to scrub player labels, trace walls, and export Foundry VTT, .dd2vtt, and Obsidian.</div>
+        <button class="btn primary" id="emptyLoadBtn">Choose Adventure PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="side-section">
+      <div class="side-title">
+        <span>Exports</span>
+        <span id="projectMeta" style="font-weight:400;text-transform:none;"></span>
+      </div>
+      <div class="export-links" id="exportLinks">
+        <a href="/api/download/player_map" target="_blank">player_map.png</a>
+        <a href="/api/download/dd2vtt" target="_blank">map.dd2vtt</a>
+        <a href="/api/download/foundry" target="_blank">foundry_module.zip</a>
+        <a href="/api/download/obsidian" target="_blank">obsidian_vault.zip</a>
+        <a href="/api/download/pins" target="_blank" style="grid-column: 1 / -1;">pins.json</a>
+      </div>
+    </div>
+    <div class="side-section" id="selectionBox">
+      <div class="side-title">Inspector</div>
+      <div id="selectionInfo" style="color:var(--muted);">Click a pin, wall, or room key to inspect or edit.</div>
+    </div>
+    <div class="side-title" style="padding:10px 12px 2px 12px;margin:0;gap:6px;">
+      <span>Room Keys</span>
+      <input id="roomFilterInput" type="search" placeholder="Filter..." style="flex:1;min-width:60px;background:#232c39;color:var(--text);border:1px solid var(--border);border-radius:4px;padding:2px 6px;font-size:11px;" />
+      <span id="roomCount">0</span>
+    </div>
+    <div class="rooms-list" id="roomsList"></div>
+  </aside>
+
+  <footer>
+    <span id="statusText">Ready</span>
+    <span id="coordText">0, 0</span>
+  </footer>
+</div>
+
+<script>
+const canvas = document.getElementById("mapCanvas");
+const ctx = canvas.getContext("2d");
+const wrap = document.getElementById("canvasWrap");
+const emptyState = document.getElementById("emptyState");
+const splitSlider = document.getElementById("splitSlider");
+const statusText = document.getElementById("statusText");
+const coordText = document.getElementById("coordText");
+
+const state = {
+  data: null,
+  dmImg: null,
+  playerImg: null,
+  tool: "select",
+  splitRatio: 0.5,
+  zoom: 1,
+  panX: 20,
+  panY: 20,
+  selected: null, // {kind: "pin"|"wall"|"portal"|"room", index: number, endpoint?: 0|1}
+  selectedRoomId: null,
+  drag: null,
+  history: [],
+  eraseRects: [],
+};
+
+function setStatus(msg, isError = false) {
+  statusText.textContent = msg;
+  statusText.style.color = isError ? "var(--err)" : "var(--muted)";
+}
+
+function pushHistory() {
+  if (!state.data) return;
+  state.history.push(JSON.stringify({
+    pins: state.data.pins,
+    walls: state.data.walls,
+    portals: state.data.portals,
+    grid: state.data.grid,
+    eraseRects: state.eraseRects,
+  }));
+  if (state.history.length > 40) state.history.shift();
+}
+
+function undo() {
+  if (!state.data || !state.history.length) return;
+  const prev = JSON.parse(state.history.pop());
+  state.data.pins = prev.pins;
+  state.data.walls = prev.walls;
+  state.data.portals = prev.portals;
+  state.data.grid = prev.grid;
+  state.eraseRects = prev.eraseRects || [];
+  state.selected = null;
+  hydrateControls();
+  renderRooms();
+  updateInspector();
+  render();
+  saveState();
+  setStatus("Undid last edit");
+}
+
+function resizeCanvas() {
+  const rect = wrap.getBoundingClientRect();
+  canvas.width = Math.max(100, Math.floor(rect.width));
+  canvas.height = Math.max(100, Math.floor(rect.height));
+  render();
+}
+window.addEventListener("resize", resizeCanvas);
+
+function fitView() {
+  if (!state.playerImg) return;
+  const cw = canvas.width;
+  const ch = canvas.height;
+  const iw = state.playerImg.width;
+  const ih = state.playerImg.height;
+  const scale = Math.min((cw - 40) / iw, (ch - 40) / ih, 2.0);
+  state.zoom = Math.max(0.1, scale);
+  state.panX = (cw - iw * state.zoom) * 0.5;
+  state.panY = (ch - ih * state.zoom) * 0.5;
+  render();
+}
+
+function screenToMap(sx, sy) {
+  return {
+    x: (sx - state.panX) / state.zoom,
+    y: (sy - state.panY) / state.zoom,
+  };
+}
+
+function maybeSnap(pt) {
+  if (!document.getElementById("snapCheck")?.checked || !state.data?.grid?.pixels_per_grid) return pt;
+  const step = Math.max(4, state.data.grid.pixels_per_grid * 0.5);
+  const ox = state.data.grid.offset_x || 0;
+  const oy = state.data.grid.offset_y || 0;
+  return {
+    x: ox + Math.round((pt.x - ox) / step) * step,
+    y: oy + Math.round((pt.y - oy) / step) * step,
+  };
+}
+
+function loadImages(dmUrl, playerUrl, preserveView = false) {
+  const ts = Date.now();
+  return Promise.all([
+    new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = `${dmUrl}?t=${ts}`;
+    }),
+    new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = `${playerUrl}?t=${ts}`;
+    }),
+  ]).then(([dm, pl]) => {
+    state.dmImg = dm;
+    state.playerImg = pl;
+    if (preserveView) render();
+    else fitView();
+  });
+}
+
+function hydrateControls() {
+  const d = state.data;
+  if (!d) return;
+  const candSel = document.getElementById("candidateSelect");
+  candSel.innerHTML = "";
+  (d.candidates || []).forEach((c) => {
+    const opt = document.createElement("option");
+    opt.value = c.candidate_id;
+    opt.textContent = `${c.candidate_id} (${c.width}x${c.height}, score ${c.score.toFixed(2)})`;
+    if (c.candidate_id === d.selected_candidate) opt.selected = true;
+    candSel.appendChild(opt);
+  });
+  document.getElementById("gridInput").value = d.grid?.pixels_per_grid ?? 64;
+  document.getElementById("threshInput").value = d.params?.wall_threshold ?? 95;
+  document.getElementById("thickInput").value = d.params?.wall_min_thickness ?? 3;
+  document.getElementById("hatchCheck").checked = d.params?.hatch_suppression ?? true;
+  document.getElementById("deformCheck").checked = d.params?.use_layout_deform ?? false;
+  document.getElementById("undoScrubBtn").disabled = !(d.scrub_undo_depth > 0);
+  state.eraseRects = d.params?.erase_rects || [];
+  document.getElementById("projectMeta").textContent = `${d.width}x${d.height} · ${d.walls.length}w / ${d.portals.length}d`;
+}
+
+function renderRooms() {
+  const list = document.getElementById("roomsList");
+  list.innerHTML = "";
+  const d = state.data;
+  if (!d) return;
+  const pinnedRooms = new Set((d.pins || []).map((p) => (p.room_id || "").toUpperCase()));
+  const query = (document.getElementById("roomFilterInput")?.value || "").trim().toLowerCase();
+  const visibleRooms = (d.rooms || []).filter((r) => {
+    if (!query) return true;
+    const hay = `${r.heading} ${r.title} ${(r.body || []).join(" ")}`.toLowerCase();
+    return hay.includes(query);
+  });
+  document.getElementById("roomCount").textContent = query ? `${visibleRooms.length}/${(d.rooms || []).length}` : String((d.rooms || []).length);
+
+  visibleRooms.forEach((r) => {
+    const card = document.createElement("div");
+    card.className = "room-card" + (state.selectedRoomId === r.room_id ? " selected" : "");
+    const hasPin = pinnedRooms.has((r.room_id || "").toUpperCase());
+    const raHtml = (r.read_aloud || []).slice(0, 1).map((t) => `<div class="read-aloud">${escapeHtml(t)}</div>`).join("");
+    const bodyText = (r.body || []).join(" ");
+    const tblBadge = (r.statblocks || []).length ? `<span class="room-badge">${r.statblocks.length} tbl</span>` : "";
+    card.innerHTML = `
+      <div class="room-head">
+        <span>${escapeHtml(r.heading)}</span>
+        <span style="display:flex;gap:4px;align-items:center;">${tblBadge}<span class="room-badge ${hasPin ? "pinned" : ""}">${hasPin ? "Pinned" : "Unpinned"}</span></span>
+      </div>
+      ${raHtml}
+      <div class="room-body">${escapeHtml(state.selectedRoomId === r.room_id ? bodyText : bodyText.slice(0, 180))}</div>
+    `;
+    card.addEventListener("click", () => {
+      state.selectedRoomId = r.room_id;
+      const pinIdx = (d.pins || []).findIndex((p) => (p.room_id || "").toUpperCase() === r.room_id.toUpperCase());
+      if (pinIdx >= 0) {
+        state.selected = { kind: "pin", index: pinIdx };
+      }
+      renderRooms();
+      updateInspector();
+      render();
+    });
+    list.appendChild(card);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function updateInspector() {
+  const box = document.getElementById("selectionInfo");
+  if (!state.data || !state.selected) {
+    box.textContent = "Click a pin, wall, or room key to inspect or edit.";
+    return;
+  }
+  const { kind, index } = state.selected;
+  if (kind === "pin") {
+    const p = state.data.pins[index];
+    if (!p) return;
+    const roomOptions = ['<option value="">(Unlinked)</option>']
+      .concat(
+        (state.data.rooms || []).map((r) => {
+          const sel = (p.room_id || "").toUpperCase() === r.room_id.toUpperCase() ? "selected" : "";
+          return `<option value="${escapeHtml(r.room_id)}" ${sel}>${escapeHtml(r.heading)}</option>`;
+        })
+      )
+      .join("");
+    box.innerHTML = `<div><b>Pin ${escapeHtml(p.label)}</b> · Coords (${p.x.toFixed(1)}, ${p.y.toFixed(1)})</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+        <label class="ctl">Label <input id="pinLabelInput" type="text" value="${escapeHtml(p.label)}" style="width:60px;background:#232c39;color:var(--text);border:1px solid var(--border);border-radius:4px;padding:2px 6px;" /></label>
+        <label class="ctl">Kind <select id="pinKindSel"><option value="room" ${p.kind==="room"?"selected":""}>room</option><option value="secret" ${p.kind==="secret"?"selected":""}>secret</option><option value="trap" ${p.kind==="trap"?"selected":""}>trap</option></select></label>
+      </div>
+      <label class="ctl" style="margin-top:6px;display:flex;justify-content:space-between;">Room Key <select id="pinRoomSel" style="max-width:210px;">${roomOptions}</select></label>`;
+    document.getElementById("pinLabelInput").addEventListener("change", (ev) => {
+      pushHistory();
+      p.label = ev.target.value.trim() || p.label;
+      render();
+      saveState();
+    });
+    document.getElementById("pinKindSel").addEventListener("change", (ev) => {
+      pushHistory();
+      p.kind = ev.target.value;
+      render();
+      saveState();
+    });
+    document.getElementById("pinRoomSel").addEventListener("change", (ev) => {
+      pushHistory();
+      const rid = ev.target.value;
+      const rm = (state.data.rooms || []).find((r) => r.room_id === rid);
+      p.room_id = rid || p.label;
+      p.title = rm ? rm.title : `Area ${p.label}`;
+      p.entry_id = rm ? rm.entry_id : "";
+      renderRooms();
+      saveState();
+    });
+  } else if (kind === "wall") {
+    const w = state.data.walls[index];
+    if (!w) return;
+    box.innerHTML = `<div><b>Wall ${escapeHtml(w.wall_id)}</b></div>
+      <div>(${w.x0.toFixed(1)}, ${w.y0.toFixed(1)}) -> (${w.x1.toFixed(1)}, ${w.y1.toFixed(1)})</div>`;
+  } else if (kind === "portal") {
+    const p = state.data.portals[index];
+    if (!p) return;
+    box.innerHTML = `<div><b>Door ${escapeHtml(p.portal_id)}</b></div>
+      <div>(${p.x0.toFixed(1)}, ${p.y0.toFixed(1)}) -> (${p.x1.toFixed(1)}, ${p.y1.toFixed(1)})</div>
+      <label class="ctl" style="margin-top:6px;"><input type="checkbox" id="portalSecretCheck" ${p.secret ? "checked" : ""} /> Secret Door</label>`;
+    document.getElementById("portalSecretCheck").addEventListener("change", (ev) => {
+      pushHistory();
+      p.secret = ev.target.checked;
+      render();
+      saveState();
+    });
+  }
+}
+
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!state.playerImg && !state.dmImg) return;
+
+  const iw = (state.playerImg || state.dmImg).width;
+  const ih = (state.playerImg || state.dmImg).height;
+  const splitMapX = iw * state.splitRatio;
+  const splitScreenX = state.panX + splitMapX * state.zoom;
+
+  ctx.save();
+  ctx.translate(state.panX, state.panY);
+  ctx.scale(state.zoom, state.zoom);
+
+  // Left half: DM map
+  if (state.dmImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, splitMapX, ih);
+    ctx.clip();
+    ctx.drawImage(state.dmImg, 0, 0);
+    ctx.restore();
+  }
+
+  // Right half: Player scrubbed map
+  if (state.playerImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(splitMapX, 0, iw - splitMapX, ih);
+    ctx.clip();
+    ctx.drawImage(state.playerImg, 0, 0);
+    ctx.restore();
+  }
+
+  const d = state.data;
+  if (d && document.getElementById("showGrid").checked && d.grid?.pixels_per_grid >= 8) {
+    const p = d.grid.pixels_per_grid;
+    const ox = d.grid.offset_x || 0;
+    const oy = d.grid.offset_y || 0;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = 1 / state.zoom;
+    ctx.beginPath();
+    for (let x = ox % p; x <= iw; x += p) { ctx.moveTo(x, 0); ctx.lineTo(x, ih); }
+    for (let y = oy % p; y <= ih; y += p) { ctx.moveTo(0, y); ctx.lineTo(iw, y); }
+    ctx.stroke();
+  }
+
+  if (d && document.getElementById("showWalls").checked) {
+    (d.walls || []).forEach((w, idx) => {
+      const isSel = state.selected?.kind === "wall" && state.selected.index === idx;
+      ctx.strokeStyle = isSel ? "#ffffff" : "#39d0ff";
+      ctx.lineWidth = (isSel ? 3.5 : 2.2) / state.zoom;
+      ctx.beginPath();
+      ctx.moveTo(w.x0, w.y0);
+      ctx.lineTo(w.x1, w.y1);
+      ctx.stroke();
+      if (isSel) {
+        ctx.fillStyle = "#ffffff";
+        for (const [ex, ey] of [[w.x0, w.y0], [w.x1, w.y1]]) {
+          ctx.beginPath();
+          ctx.arc(ex, ey, 5 / state.zoom, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    });
+  }
+
+  if (d && document.getElementById("showPortals").checked) {
+    (d.portals || []).forEach((p, idx) => {
+      const isSel = state.selected?.kind === "portal" && state.selected.index === idx;
+      ctx.strokeStyle = isSel ? "#ffffff" : (p.secret ? "#c678ff" : "#ff6b4a");
+      ctx.lineWidth = (isSel ? 4.0 : 3.0) / state.zoom;
+      ctx.beginPath();
+      ctx.moveTo(p.x0, p.y0);
+      ctx.lineTo(p.x1, p.y1);
+      ctx.stroke();
+    });
+  }
+
+  if (d && document.getElementById("showPins").checked) {
+    (d.pins || []).forEach((p, idx) => {
+      const isSel = state.selected?.kind === "pin" && state.selected.index === idx;
+      const r = 13 / Math.max(0.6, Math.sqrt(state.zoom));
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = p.kind === "secret" ? "#c678ff" : (p.kind === "trap" ? "#ff6b4a" : "#f5b942");
+      ctx.fill();
+      ctx.lineWidth = (isSel ? 3.0 : 1.5) / state.zoom;
+      ctx.strokeStyle = isSel ? "#ffffff" : "#11161d";
+      ctx.stroke();
+      ctx.fillStyle = "#11161d";
+      ctx.font = `bold ${Math.round(r * 0.95)}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.label, p.x, p.y + 0.5);
+    });
+  }
+
+  // Active drag preview for draw/eraser
+  if (state.drag && (state.drag.mode === "draw_wall" || state.drag.mode === "draw_portal")) {
+    ctx.strokeStyle = state.drag.mode === "draw_wall" ? "#39d0ff" : "#ff6b4a";
+    ctx.lineWidth = 2.5 / state.zoom;
+    ctx.beginPath();
+    ctx.moveTo(state.drag.x0, state.drag.y0);
+    ctx.lineTo(state.drag.x1, state.drag.y1);
+    ctx.stroke();
+  } else if (state.drag && state.drag.mode === "erase") {
+    const ex = Math.min(state.drag.x0, state.drag.x1);
+    const ey = Math.min(state.drag.y0, state.drag.y1);
+    const ew = Math.abs(state.drag.x1 - state.drag.x0);
+    const eh = Math.abs(state.drag.y1 - state.drag.y0);
+    ctx.fillStyle = "rgba(239, 87, 83, 0.25)";
+    ctx.strokeStyle = "#ef5753";
+    ctx.lineWidth = 1.5 / state.zoom;
+    ctx.fillRect(ex, ey, ew, eh);
+    ctx.strokeRect(ex, ey, ew, eh);
+  } else if (state.drag && state.drag.mode === "scrub") {
+    ctx.fillStyle = "rgba(214, 112, 214, 0.45)";
+    for (const [sx, sy, sr] of state.drag.strokes) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // Split divider line and DM / PLAYER indicator badges in screen space
+  ctx.save();
+  ctx.strokeStyle = "#e09132";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(splitScreenX, 0);
+  ctx.lineTo(splitScreenX, canvas.height);
+  ctx.stroke();
+  ctx.fillStyle = "#e09132";
+  ctx.beginPath();
+  ctx.arc(splitScreenX, 24, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = "bold 10px sans-serif";
+  ctx.textBaseline = "middle";
+  if (splitScreenX > 66) {
+    ctx.fillStyle = "rgba(15, 19, 24, 0.84)";
+    ctx.fillRect(splitScreenX - 60, 14, 50, 20);
+    ctx.fillStyle = "#ff9d76";
+    ctx.textAlign = "center";
+    ctx.fillText("DM MAP", splitScreenX - 35, 24);
+  }
+  if (splitScreenX < canvas.width - 76) {
+    ctx.fillStyle = "rgba(15, 19, 24, 0.84)";
+    ctx.fillRect(splitScreenX + 10, 14, 62, 20);
+    ctx.fillStyle = "#7ce3a6";
+    ctx.textAlign = "center";
+    ctx.fillText("PLAYER", splitScreenX + 41, 24);
+  }
+  ctx.restore();
+}
+
+function pointToSegDist(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const l2 = dx * dx + dy * dy;
+  if (l2 < 1e-6) return Math.hypot(px - x0, py - y0);
+  const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2));
+  return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
+}
+
+function hitTest(mx, my) {
+  if (!state.data) return null;
+  const tol = 14 / state.zoom;
+  for (let i = state.data.pins.length - 1; i >= 0; i--) {
+    const p = state.data.pins[i];
+    if (Math.hypot(mx - p.x, my - p.y) <= tol) {
+      return { kind: "pin", index: i };
+    }
+  }
+  for (let i = state.data.portals.length - 1; i >= 0; i--) {
+    const p = state.data.portals[i];
+    if (Math.hypot(mx - p.x0, my - p.y0) <= tol) return { kind: "portal", index: i, endpoint: 0 };
+    if (Math.hypot(mx - p.x1, my - p.y1) <= tol) return { kind: "portal", index: i, endpoint: 1 };
+    if (pointToSegDist(mx, my, p.x0, p.y0, p.x1, p.y1) <= tol * 0.7) return { kind: "portal", index: i };
+  }
+  for (let i = state.data.walls.length - 1; i >= 0; i--) {
+    const w = state.data.walls[i];
+    if (Math.hypot(mx - w.x0, my - w.y0) <= tol) return { kind: "wall", index: i, endpoint: 0 };
+    if (Math.hypot(mx - w.x1, my - w.y1) <= tol) return { kind: "wall", index: i, endpoint: 1 };
+    if (pointToSegDist(mx, my, w.x0, w.y0, w.x1, w.y1) <= tol * 0.7) return { kind: "wall", index: i };
+  }
+  return null;
+}
+
+canvas.addEventListener("mousedown", (ev) => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = ev.clientX - rect.left;
+  const sy = ev.clientY - rect.top;
+  const mp = screenToMap(sx, sy);
+
+  if (ev.button === 1 || ev.shiftKey) {
+    state.drag = { mode: "pan", startX: sx, startY: sy, origPanX: state.panX, origPanY: state.panY };
+    return;
+  }
+
+  if (state.playerImg) {
+    const splitScreenX = state.panX + state.playerImg.width * state.splitRatio * state.zoom;
+    if (Math.abs(sx - splitScreenX) <= 8) {
+      state.drag = { mode: "split" };
+      return;
+    }
+  }
+
+  if (!state.data) return;
+
+  if (state.tool === "pin") {
+    pushHistory();
+    const room = (state.data.rooms || []).find((r) => r.room_id === state.selectedRoomId) || null;
+    const label = room ? room.room_id : String(state.data.pins.length + 1);
+    state.data.pins.push({
+      pin_id: `pin_${Date.now()}`,
+      label,
+      room_id: label,
+      kind: label.startsWith("S") ? "secret" : (label.startsWith("T") ? "trap" : "room"),
+      x: Math.round(mp.x * 10) / 10,
+      y: Math.round(mp.y * 10) / 10,
+      bbox: [Math.round(mp.x - 10), Math.round(mp.y - 10), Math.round(mp.x + 10), Math.round(mp.y + 10)],
+      confidence: 1.0,
+      title: room ? room.title : `Area ${label}`,
+      entry_id: room ? room.entry_id : "",
+    });
+    state.selected = { kind: "pin", index: state.data.pins.length - 1 };
+    render();
+    renderRooms();
+    updateInspector();
+    saveState();
+    return;
+  }
+
+  if (state.tool === "wall") {
+    const sp = maybeSnap(mp);
+    state.drag = { mode: "draw_wall", x0: sp.x, y0: sp.y, x1: sp.x, y1: sp.y };
+    return;
+  }
+  if (state.tool === "portal") {
+    const sp = maybeSnap(mp);
+    state.drag = { mode: "draw_portal", x0: sp.x, y0: sp.y, x1: sp.x, y1: sp.y };
+    return;
+  }
+  if (state.tool === "eraser") {
+    state.drag = { mode: "erase", x0: mp.x, y0: mp.y, x1: mp.x, y1: mp.y };
+    return;
+  }
+  if (state.tool === "scrub") {
+    const rad = Math.max(4, Math.min(80, Number(document.getElementById("brushInput").value) || 16));
+    state.drag = { mode: "scrub", radius: rad, strokes: [[mp.x, mp.y, rad]] };
+    render();
+    return;
+  }
+
+  const hit = hitTest(mp.x, mp.y);
+  state.selected = hit;
+  updateInspector();
+  if (hit) {
+    pushHistory();
+    state.drag = { mode: "move", hit, lastX: mp.x, lastY: mp.y };
+  }
+  render();
+});
+
+canvas.addEventListener("mousemove", (ev) => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = ev.clientX - rect.left;
+  const sy = ev.clientY - rect.top;
+  const mp = screenToMap(sx, sy);
+  coordText.textContent = `${Math.round(mp.x)}, ${Math.round(mp.y)}`;
+
+  if (!state.drag) return;
+  if (state.drag.mode === "pan") {
+    state.panX = state.drag.origPanX + (sx - state.drag.startX);
+    state.panY = state.drag.origPanY + (sy - state.drag.startY);
+    render();
+  } else if (state.drag.mode === "split" && state.playerImg) {
+    const ratio = Math.max(0, Math.min(1, (sx - state.panX) / (state.playerImg.width * state.zoom)));
+    state.splitRatio = ratio;
+    splitSlider.value = String(Math.round(ratio * 100));
+    render();
+  } else if (state.drag.mode === "move") {
+    const targetMp = (state.drag.hit.kind === "wall" || state.drag.hit.kind === "portal") ? maybeSnap(mp) : mp;
+    const dx = targetMp.x - state.drag.lastX;
+    const dy = targetMp.y - state.drag.lastY;
+    state.drag.lastX = targetMp.x;
+    state.drag.lastY = targetMp.y;
+    const { kind, index, endpoint } = state.drag.hit;
+    const target = kind === "pin" ? state.data.pins[index] : (kind === "wall" ? state.data.walls[index] : state.data.portals[index]);
+    if (kind === "pin") {
+      target.x = Math.round((target.x + dx) * 10) / 10;
+      target.y = Math.round((target.y + dy) * 10) / 10;
+    } else if (endpoint === 0) {
+      target.x0 = Math.round(targetMp.x * 10) / 10;
+      target.y0 = Math.round(targetMp.y * 10) / 10;
+    } else if (endpoint === 1) {
+      target.x1 = Math.round(targetMp.x * 10) / 10;
+      target.y1 = Math.round(targetMp.y * 10) / 10;
+    } else {
+      target.x0 = Math.round((target.x0 + dx) * 10) / 10;
+      target.y0 = Math.round((target.y0 + dy) * 10) / 10;
+      target.x1 = Math.round((target.x1 + dx) * 10) / 10;
+      target.y1 = Math.round((target.y1 + dy) * 10) / 10;
+    }
+    updateInspector();
+    render();
+  } else if (state.drag.mode === "draw_wall" || state.drag.mode === "draw_portal" || state.drag.mode === "erase") {
+    const sp = state.drag.mode === "erase" ? mp : maybeSnap(mp);
+    state.drag.x1 = sp.x;
+    state.drag.y1 = sp.y;
+    render();
+  } else if (state.drag.mode === "scrub") {
+    const prev = state.drag.strokes[state.drag.strokes.length - 1];
+    const dist = Math.hypot(mp.x - prev[0], mp.y - prev[1]);
+    const rad = state.drag.radius;
+    if (dist >= Math.max(2, rad * 0.25)) {
+      const steps = Math.max(1, Math.ceil(dist / Math.max(3, rad * 0.35)));
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        state.drag.strokes.push([prev[0] + (mp.x - prev[0]) * t, prev[1] + (mp.y - prev[1]) * t, rad]);
+      }
+      render();
+    }
+  }
+});
+
+window.addEventListener("mouseup", async () => {
+  if (!state.drag) return;
+  const d = state.drag;
+  state.drag = null;
+
+  if (d.mode === "move") {
+    saveState();
+    setStatus("Updated position");
+  } else if (d.mode === "draw_wall" || d.mode === "draw_portal") {
+    if (Math.hypot(d.x1 - d.x0, d.y1 - d.y0) >= 6) {
+      pushHistory();
+      if (d.mode === "draw_wall") {
+        state.data.walls.push({
+          wall_id: `w_${Date.now()}`,
+          x0: Math.round(d.x0 * 10) / 10,
+          y0: Math.round(d.y0 * 10) / 10,
+          x1: Math.round(d.x1 * 10) / 10,
+          y1: Math.round(d.y1 * 10) / 10,
+          door: 0,
+          ds: 0,
+        });
+      } else {
+        state.data.portals.push({
+          portal_id: `p_${Date.now()}`,
+          x0: Math.round(d.x0 * 10) / 10,
+          y0: Math.round(d.y0 * 10) / 10,
+          x1: Math.round(d.x1 * 10) / 10,
+          y1: Math.round(d.y1 * 10) / 10,
+          closed: true,
+          freestanding: false,
+          secret: false,
+        });
+      }
+      hydrateControls();
+      saveState();
+      setStatus("Added segment");
+    }
+    render();
+  } else if (d.mode === "erase") {
+    const rx0 = Math.round(Math.min(d.x0, d.x1));
+    const ry0 = Math.round(Math.min(d.y0, d.y1));
+    const rx1 = Math.round(Math.max(d.x0, d.x1));
+    const ry1 = Math.round(Math.max(d.y0, d.y1));
+    if (rx1 - rx0 >= 4 && ry1 - ry0 >= 4) {
+      pushHistory();
+      state.eraseRects.push([rx0, ry0, rx1, ry1]);
+      const inside = (cx, cy) => cx >= rx0 && cx <= rx1 && cy >= ry0 && cy <= ry1;
+      state.data.walls = state.data.walls.filter((w) => !inside((w.x0 + w.x1) * 0.5, (w.y0 + w.y1) * 0.5));
+      state.data.portals = state.data.portals.filter((p) => !inside((p.x0 + p.x1) * 0.5, (p.y0 + p.y1) * 0.5));
+      hydrateControls();
+      saveState();
+      setStatus(`Erased region (${rx0},${ry0})-(${rx1},${ry1})`);
+    }
+    render();
+  } else if (d.mode === "scrub" && d.strokes.length) {
+    await runWithBusy("Inpainting scrubbed map brush region...", async () => {
+      const res = await fetch("/api/scrub", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ strokes: d.strokes }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.detail || "Scrub inpaint failed");
+      await applyProjectPayload(body, {
+        preserveView: true,
+        statusMessage: `Scrubbed ${d.strokes.length} brush samples (${body.inpaint_method})`,
+      });
+    });
+  }
+});
+
+canvas.addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const sx = ev.clientX - rect.left;
+  const sy = ev.clientY - rect.top;
+  const factor = ev.deltaY < 0 ? 1.12 : 0.89;
+  const newZoom = Math.max(0.15, Math.min(8.0, state.zoom * factor));
+  state.panX = sx - ((sx - state.panX) / state.zoom) * newZoom;
+  state.panY = sy - ((sy - state.panY) / state.zoom) * newZoom;
+  state.zoom = newZoom;
+  render();
+}, { passive: false });
+
+document.querySelectorAll("[data-tool]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-tool]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.tool = btn.dataset.tool;
+  });
+});
+
+splitSlider.addEventListener("input", () => {
+  state.splitRatio = Number(splitSlider.value) / 100;
+  render();
+});
+
+["showGrid", "showWalls", "showPortals", "showPins"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", render);
+});
+
+document.getElementById("gridInput").addEventListener("change", () => {
+  if (!state.data) return;
+  pushHistory();
+  state.data.grid.pixels_per_grid = Math.max(8, Number(document.getElementById("gridInput").value) || 64);
+  render();
+  saveState();
+});
+
+function deleteSelected() {
+  if (!state.data || !state.selected) return;
+  pushHistory();
+  const { kind, index } = state.selected;
+  if (kind === "pin") state.data.pins.splice(index, 1);
+  else if (kind === "wall") state.data.walls.splice(index, 1);
+  else if (kind === "portal") state.data.portals.splice(index, 1);
+  state.selected = null;
+  hydrateControls();
+  renderRooms();
+  updateInspector();
+  render();
+  saveState();
+}
+
+document.getElementById("deleteSelBtn").addEventListener("click", deleteSelected);
+document.getElementById("undoBtn").addEventListener("click", undo);
+document.getElementById("fitBtn").addEventListener("click", fitView);
+
+window.addEventListener("keydown", (ev) => {
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName)) return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
+    ev.preventDefault();
+    undo();
+  } else if (ev.key === "Delete" || ev.key === "Backspace") {
+    deleteSelected();
+  }
+});
+
+async function saveState() {
+  if (!state.data) return;
+  try {
+    const res = await fetch("/api/state", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pins: state.data.pins,
+        walls: state.data.walls,
+        portals: state.data.portals,
+        grid: state.data.grid,
+        erase_rects: state.eraseRects,
+      }),
+    });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      setStatus(errBody.detail || `Save error (${res.status})`, true);
+    }
+  } catch (err) {
+    setStatus(`Save error: ${err}`, true);
+  }
+}
+
+document.getElementById("roomFilterInput").addEventListener("input", renderRooms);
+
+async function runWithBusy(statusMsg, fn) {
+  const buttons = [
+    document.getElementById("uploadBtn"),
+    document.getElementById("emptyLoadBtn"),
+    document.getElementById("candidateSelect"),
+    document.getElementById("retraceBtn"),
+    document.getElementById("exportBtn"),
+    document.getElementById("undoScrubBtn"),
+  ];
+  buttons.forEach((b) => {
+    if (!b) return;
+    b.dataset.prevDisabled = b.disabled ? "1" : "0";
+    b.disabled = true;
+  });
+  setStatus(statusMsg);
+  try {
+    return await fn();
+  } catch (err) {
+    setStatus(err?.message || String(err), true);
+  } finally {
+    buttons.forEach((b) => {
+      if (!b) return;
+      b.disabled = b.dataset.prevDisabled === "1";
+    });
+    if (state.data) document.getElementById("undoScrubBtn").disabled = !(state.data.scrub_undo_depth > 0);
+  }
+}
+
+async function applyProjectPayload(payload, opts = {}) {
+  if (!payload || !payload.has_project) {
+    emptyState.classList.remove("hidden");
+    return;
+  }
+  emptyState.classList.add("hidden");
+  state.data = payload;
+  hydrateControls();
+  renderRooms();
+  updateInspector();
+  await loadImages(payload.dm_map_url, payload.player_map_url, Boolean(opts.preserveView));
+  setStatus(opts.statusMessage || `Loaded "${payload.title}" (${payload.rooms.length} rooms, ${payload.walls.length} walls)`);
+}
+
+async function uploadPdfFile(file) {
+  if (!file) return;
+  await runWithBusy(`Processing ${file.name}...`, async () => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch("/api/upload", { method: "POST", body: fd });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || "Upload failed");
+    await applyProjectPayload(body);
+  });
+}
+
+document.getElementById("uploadBtn").addEventListener("click", () => document.getElementById("fileInput").click());
+document.getElementById("emptyLoadBtn").addEventListener("click", () => document.getElementById("fileInput").click());
+document.getElementById("fileInput").addEventListener("change", (ev) => {
+  const file = ev.target.files?.[0];
+  ev.target.value = "";
+  if (file) uploadPdfFile(file);
+});
+
+document.getElementById("undoScrubBtn").addEventListener("click", async () => {
+  if (!state.data) return;
+  await runWithBusy("Restoring previous player map before scrub...", async () => {
+    const res = await fetch("/api/scrub/undo", { method: "POST" });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || "Scrub undo failed");
+    await applyProjectPayload(body, { preserveView: true, statusMessage: "Restored previous player_map.png" });
+  });
+});
+
+document.getElementById("retraceBtn").addEventListener("click", async () => {
+  if (!state.data) return;
+  await runWithBusy("Re-tracing walls & doors...", async () => {
+    const res = await fetch("/api/retrace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        wall_threshold: Number(document.getElementById("threshInput").value) || 95,
+        wall_min_thickness: Number(document.getElementById("thickInput").value) || 3,
+        hatch_suppression: document.getElementById("hatchCheck").checked,
+        grid_size: Number(document.getElementById("gridInput").value) || null,
+        erase_rects: state.eraseRects,
+      }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || "Retrace failed");
+    await applyProjectPayload(body, {
+      preserveView: true,
+      statusMessage: `Re-traced ${body.walls.length} walls & ${body.portals.length} doors (${body.grid.pixels_per_grid} px grid)`,
+    });
+  });
+});
+
+wrap.addEventListener("dragover", (ev) => {
+  ev.preventDefault();
+  wrap.classList.add("drag-over");
+});
+wrap.addEventListener("dragleave", () => wrap.classList.remove("drag-over"));
+wrap.addEventListener("drop", (ev) => {
+  ev.preventDefault();
+  wrap.classList.remove("drag-over");
+  const file = ev.dataTransfer?.files?.[0];
+  if (file) uploadPdfFile(file);
+});
+
+document.getElementById("candidateSelect").addEventListener("change", async (ev) => {
+  if (!state.data) return;
+  await runWithBusy("Re-processing selected map candidate...", async () => {
+    const res = await fetch("/api/process", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        candidate_id: ev.target.value,
+        wall_threshold: Number(document.getElementById("threshInput").value) || 95,
+        wall_min_thickness: Number(document.getElementById("thickInput").value) || 3,
+        hatch_suppression: document.getElementById("hatchCheck").checked,
+        grid_size: Number(document.getElementById("gridInput").value) || null,
+        use_layout_deform: document.getElementById("deformCheck").checked,
+      }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || "Process failed");
+    await applyProjectPayload(body);
+  });
+});
+
+document.getElementById("exportBtn").addEventListener("click", async () => {
+  if (!state.data) return;
+  await runWithBusy("Exporting .dd2vtt, Foundry module, and Obsidian vault...", async () => {
+    await saveState();
+    const res = await fetch("/api/export", { method: "POST" });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || "Export failed");
+    setStatus("Saved & exported player_map.png, map.dd2vtt, foundry_module.zip, and obsidian/");
+  });
+});
+
+(async () => {
+  resizeCanvas();
+  const res = await fetch("/api/state");
+  const body = await res.json();
+  await applyProjectPayload(body);
+})();
+</script>
+</body>
+</html>

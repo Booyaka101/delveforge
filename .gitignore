@@ -1,0 +1,36 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+*.whl
+*.tar.gz
+
+# Environments
+.venv/
+venv/
+env/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Test, build, and runtime artifacts
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.scratch/
+.scratch_verify/
+delveforge_out/
+out/
+work/
+tmp/
+*.pdf
+!examples/*.pdf
+!tests/fixtures/*.pdf
