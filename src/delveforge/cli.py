@@ -10,6 +10,7 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__
+from .foundry_live import FoundryPushConfig
 from .models import DelveForgeError
 from .pipeline import run_build
 
@@ -41,7 +42,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_build.add_argument("--use-map-ocr", action="store_true", help="Run PaddleOCR verification on map label crops.")
     p_build.add_argument("--no-ai", action="store_true", help="Disable neural weights (SAM2/LaMa/PaddleOCR) and use fast CPU heuristics.")
+    p_build.add_argument("--no-vector-walls", action="store_true", help="Disable native PDF vector wall extraction and force raster wall tracing.")
     p_build.add_argument("--dilate", type=int, default=4, help="Inpainting mask dilation radius in pixels (default: 4).")
+    p_build.add_argument("--foundry-url", default=None, help="Opt-in Foundry VTT v14 live push base URL (e.g. http://127.0.0.1:30000).")
+    p_build.add_argument("--foundry-token", default="", help="Optional API key/token for Foundry v14 live push.")
+    p_build.add_argument("--foundry-world", default="", help="Optional Foundry world ID for live push.")
+    p_build.add_argument("--foundry-dry-run", action="store_true", help="Validate Foundry v14 push payload without sending HTTP requests.")
     p_build.add_argument("--json", action="store_true", help="Print build result summary as JSON.")
 
     p_serve = sub.add_parser("serve", help="Start the local DelveForge interactive Canvas workbench UI.")
@@ -55,6 +61,16 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _cmd_build(args: argparse.Namespace) -> int:
+    foundry_cfg = (
+        FoundryPushConfig(
+            base_url=args.foundry_url,
+            api_key=args.foundry_token,
+            world_id=args.foundry_world,
+            dry_run=args.foundry_dry_run,
+        )
+        if args.foundry_url
+        else None
+    )
     state = run_build(
         args.pdf,
         args.out,
@@ -70,6 +86,8 @@ def _cmd_build(args: argparse.Namespace) -> int:
         use_ai=not args.no_ai,
         use_map_ocr=args.use_map_ocr,
         dilate_px=args.dilate,
+        use_vector_walls=not args.no_vector_walls,
+        foundry_push=foundry_cfg,
     )
     if args.json:
         summary = {
@@ -77,15 +95,19 @@ def _cmd_build(args: argparse.Namespace) -> int:
             "selected_candidate": state["selected_candidate"],
             "ocr_engine": state["ocr_engine"],
             "inpaint_method": state["inpaint_method"],
+            "wall_source": state.get("wall_source", "raster"),
             "rooms": len(state["rooms"]),
+            "room_polygons": len(state.get("room_polygons", [])),
             "pins": len(state["pins"]),
             "walls": len(state["walls"]),
             "portals": len(state["portals"]),
             "pixels_per_grid": state["grid"]["pixels_per_grid"],
             "grid_type": state["grid"]["grid_type"],
+            "foundry_push": state.get("foundry_push"),
             "outputs": {
                 "player_map": state["player_map"],
                 "pins": str(Path(args.out) / "pins.json"),
+                "topology": state.get("topology_json", str(Path(args.out) / "topology.json")),
                 "map_dd2vtt": state["map_dd2vtt"],
                 "foundry_module": state["foundry_module"],
                 "obsidian_vault": state["obsidian_vault"],
@@ -96,12 +118,20 @@ def _cmd_build(args: argparse.Namespace) -> int:
         print(f"DelveForge built: {state['title']}")
         print(f"  Map candidate : {state['selected_candidate']} ({state['width']}x{state['height']} px)")
         print(f"  Grid detected : {state['grid']['grid_type']} @ {state['grid']['pixels_per_grid']} px/grid")
+        print(f"  Wall source   : {state.get('wall_source', 'raster')}")
         print(f"  OCR / Inpaint : {state['ocr_engine']} / {state['inpaint_method']}")
-        print(f"  Parsed        : {len(state['rooms'])} rooms, {len(state['pins'])} pins, {len(state['walls'])} walls, {len(state['portals'])} portals")
+        print(
+            f"  Parsed        : {len(state['rooms'])} rooms, {len(state.get('room_polygons', []))} polygons, "
+            f"{len(state['pins'])} pins, {len(state['walls'])} walls, {len(state['portals'])} portals"
+        )
         print(f"  Player map    : {state['player_map']}")
         print(f"  UVTT map      : {state['map_dd2vtt']}")
         print(f"  Foundry module: {state['foundry_module']}")
         print(f"  Obsidian vault: {state['obsidian_vault']}")
+        if state.get("foundry_push"):
+            fp = state["foundry_push"]
+            mode = "dry-run" if fp.get("dry_run") else "pushed"
+            print(f"  Foundry v14   : {mode} to {fp.get('base_url')} (scene={fp.get('scene_id')})")
     return 0
 
 

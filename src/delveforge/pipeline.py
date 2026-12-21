@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 from .exporters import export_dd2vtt, export_foundry_module, export_obsidian_vault
+from .foundry_live import FoundryPushConfig, TransportFn, push_to_foundry_v14
 from .map_scrub import scrub_map
 from .models import (
     AdventureData,
@@ -20,10 +21,12 @@ from .models import (
     MapPin,
     Portal,
     RoomEntry,
+    RoomPolygon,
     WallSegment,
 )
-from .pdf_ingest import ingest_pdf
+from .pdf_ingest import extract_pdf_map_labels, extract_pdf_vector_geometry, ingest_pdf
 from .room_parser import parse_rooms
+from .topology import build_room_topology
 from .wall_trace import trace_walls_and_portals
 
 
@@ -44,6 +47,9 @@ def run_build(
     use_map_ocr: bool = False,
     dilate_px: int = 4,
     erase_rects: list[tuple[int, int, int, int]] | None = None,
+    use_vector_walls: bool = True,
+    foundry_push: FoundryPushConfig | None = None,
+    foundry_transport: TransportFn | None = None,
 ) -> dict[str, Any]:
     """Run the full PDF -> Player Map, UVTT, Foundry Module, and Obsidian Vault pipeline."""
     if not (36 <= dpi <= 600):
@@ -97,6 +103,14 @@ def run_build(
     dm_path = out / "dm_map.png"
     Image.fromarray(dm_rgb).save(dm_path)
 
+    pdf_label_cands = extract_pdf_map_labels(
+        pdf_path,
+        selected.page_index,
+        int(dm_rgb.shape[1]),
+        int(dm_rgb.shape[0]),
+        bbox_pdf=selected.bbox_pdf,
+    )
+
     player_rgb, pins, _, inpaint_method = scrub_map(
         dm_rgb,
         rooms=adventure.rooms,
@@ -104,9 +118,22 @@ def run_build(
         use_sam2=use_ai,
         use_lama=use_ai,
         dilate_px=dilate_px,
+        extra_candidates=pdf_label_cands,
     )
     player_path = out / "player_map.png"
     Image.fromarray(player_rgb).save(player_path)
+
+    vector_geom = None
+    if use_vector_walls:
+        vector_geom = extract_pdf_vector_geometry(
+            pdf_path,
+            selected.page_index,
+            int(player_rgb.shape[1]),
+            int(player_rgb.shape[0]),
+            bbox_pdf=selected.bbox_pdf,
+            min_wall_thickness_px=float(wall_min_thickness),
+        )
+    wall_source = "pdf_vector" if (vector_geom is not None and vector_geom.has_vector_walls) else "raster"
 
     walls, portals, grid_info, _ = trace_walls_and_portals(
         player_rgb,
@@ -116,6 +143,16 @@ def run_build(
         wall_min_thickness=wall_min_thickness,
         hatch_suppression=hatch_suppression,
         erase_rects=erase_rects,
+        vector_geometry=vector_geom,
+    )
+
+    room_polygons = build_room_topology(
+        walls,
+        portals,
+        adventure.rooms,
+        pins,
+        pixels_per_grid=grid_info.pixels_per_grid,
+        map_size=(int(player_rgb.shape[1]), int(player_rgb.shape[0])),
     )
 
     dd2vtt_path = export_dd2vtt(out / "map.dd2vtt", player_rgb, walls, portals, grid_info)
@@ -129,6 +166,7 @@ def run_build(
         walls,
         portals,
         grid_info,
+        room_polygons=room_polygons,
     )
     obsidian_path = export_obsidian_vault(
         out / "obsidian",
@@ -145,6 +183,27 @@ def run_build(
     rooms_path = out / "rooms.json"
     rooms_path.write_text(json.dumps(adventure.to_dict(), indent=2), encoding="utf-8")
 
+    topology_path = out / "topology.json"
+    topology_path.write_text(
+        json.dumps([rp.to_dict() for rp in room_polygons], indent=2), encoding="utf-8"
+    )
+
+    foundry_push_summary: dict[str, Any] | None = None
+    if foundry_push is not None:
+        push_result = push_to_foundry_v14(
+            foundry_push,
+            adventure.title,
+            player_rgb,
+            adventure.rooms,
+            pins,
+            walls,
+            portals,
+            grid_info,
+            room_polygons=room_polygons,
+            transport=foundry_transport,
+        )
+        foundry_push_summary = push_result.to_dict()
+
     state = {
         "title": adventure.title,
         "pdf_path": str(Path(pdf_path).resolve()),
@@ -153,11 +212,13 @@ def run_build(
         "ingest": ingest_summary,
         "inpaint_method": inpaint_method,
         "ocr_engine": adventure.ocr_engine,
+        "wall_source": wall_source,
         "dm_map": str(dm_path),
         "player_map": str(player_path),
         "map_dd2vtt": str(dd2vtt_path),
         "foundry_module": str(foundry_path),
         "obsidian_vault": str(obsidian_path),
+        "topology_json": str(topology_path),
         "grid": grid_info.to_dict(),
         "width": int(player_rgb.shape[1]),
         "height": int(player_rgb.shape[0]),
@@ -165,13 +226,16 @@ def run_build(
         "walls": [w.to_dict() for w in walls],
         "portals": [p.to_dict() for p in portals],
         "rooms": [r.to_dict() for r in adventure.rooms],
+        "room_polygons": [rp.to_dict() for rp in room_polygons],
         "overview": [b.to_dict() for b in adventure.overview],
+        "foundry_push": foundry_push_summary,
         "params": {
             "wall_threshold": wall_threshold,
             "wall_min_thickness": wall_min_thickness,
             "hatch_suppression": hatch_suppression,
             "pixels_per_grid": grid_info.pixels_per_grid,
             "use_layout_deform": use_layout_deform,
+            "use_vector_walls": use_vector_walls,
             "erase_rects": [list(r) for r in (erase_rects or [])],
         },
     }
@@ -190,6 +254,18 @@ def export_from_state(out_dir: str | Path, state: dict[str, Any]) -> dict[str, s
     pins = [MapPin.from_dict(p) for p in state.get("pins", [])]
     walls = [WallSegment.from_dict(w) for w in state.get("walls", [])]
     portals = [Portal.from_dict(p) for p in state.get("portals", [])]
+    raw_polys = state.get("room_polygons")
+    if isinstance(raw_polys, list):
+        room_polygons = [RoomPolygon.from_dict(rp) for rp in raw_polys]
+    else:
+        room_polygons = build_room_topology(
+            walls,
+            portals,
+            rooms,
+            pins,
+            pixels_per_grid=grid_info.pixels_per_grid,
+            map_size=(int(player_rgb.shape[1]), int(player_rgb.shape[0])),
+        )
     overview = [DocBlock.from_dict(b) for b in state.get("overview", [])]
     adventure = AdventureData(
         title=state.get("title", "Adventure"),
@@ -209,6 +285,7 @@ def export_from_state(out_dir: str | Path, state: dict[str, Any]) -> dict[str, s
         walls,
         portals,
         grid_info,
+        room_polygons=room_polygons,
     )
     obsidian_path = export_obsidian_vault(
         out / "obsidian",

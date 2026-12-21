@@ -179,6 +179,7 @@ class Portal:
     closed: bool = True
     freestanding: bool = False
     secret: bool = False
+    locked: bool = False
 
     @property
     def center(self) -> tuple[float, float]:
@@ -198,6 +199,7 @@ class Portal:
             closed=bool(data.get("closed", True)),
             freestanding=bool(data.get("freestanding", False)),
             secret=bool(data.get("secret", False)),
+            locked=bool(data.get("locked", False)),
         )
 
 
@@ -245,3 +247,151 @@ class AdventureData:
             "map_pages": list(self.map_pages),
             "ocr_engine": self.ocr_engine,
         }
+
+
+@dataclass
+class VectorGeometry:
+    """Native PDF vector linework extracted via PyMuPDF page.get_drawings()."""
+
+    page_index: int
+    wall_segments: list[WallSegment] = field(default_factory=list)
+    door_segments: list[tuple[float, float, float, float]] = field(default_factory=list)
+    grid_lines_x: list[float] = field(default_factory=list)
+    grid_lines_y: list[float] = field(default_factory=list)
+    raw_drawing_count: int = 0
+
+    @property
+    def has_vector_walls(self) -> bool:
+        return len(self.wall_segments) >= 3
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "page_index": self.page_index,
+            "wall_segments": [w.to_dict() for w in self.wall_segments],
+            "door_segments": [list(seg) for seg in self.door_segments],
+            "grid_lines_x": list(self.grid_lines_x),
+            "grid_lines_y": list(self.grid_lines_y),
+            "raw_drawing_count": self.raw_drawing_count,
+        }
+
+
+@dataclass
+class RoomLight:
+    """A spatially placed light source extracted from room prose."""
+
+    light_id: str
+    room_id: str
+    x: float
+    y: float
+    bright: float = 20.0
+    dim: float = 40.0
+    color: str = "#ffad5c"
+    animation_type: str = "torch"
+    source_text: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> RoomLight:
+        return cls(
+            light_id=str(data["light_id"]),
+            room_id=str(data.get("room_id", "")),
+            x=float(data["x"]),
+            y=float(data["y"]),
+            bright=float(data.get("bright", 20.0)),
+            dim=float(data.get("dim", 40.0)),
+            color=str(data.get("color", "#ffad5c")),
+            animation_type=str(data.get("animation_type", "torch")),
+            source_text=str(data.get("source_text", "")),
+        )
+
+
+@dataclass
+class RoomTrap:
+    """A spatially placed trap hazard extracted from room prose."""
+
+    trap_id: str
+    room_id: str
+    x: float
+    y: float
+    name: str
+    dc: int | None = None
+    damage: str = ""
+    description: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> RoomTrap:
+        raw_dc = data.get("dc")
+        return cls(
+            trap_id=str(data["trap_id"]),
+            room_id=str(data.get("room_id", "")),
+            x=float(data["x"]),
+            y=float(data["y"]),
+            name=str(data.get("name", "Trap")),
+            dc=int(raw_dc) if raw_dc is not None else None,
+            damage=str(data.get("damage", "")),
+            description=str(data.get("description", "")),
+        )
+
+
+@dataclass
+class RoomPolygon:
+    """A closed planar room polygon linked to map pins, portals, and prose features."""
+
+    polygon_id: str
+    vertices: list[tuple[float, float]]
+    area_px: float
+    centroid: tuple[float, float]
+    bbox: tuple[float, float, float, float]
+    room_id: str = ""
+    pin_ids: list[str] = field(default_factory=list)
+    portal_ids: list[str] = field(default_factory=list)
+    adjacent_room_ids: list[str] = field(default_factory=list)
+    locked: bool = False
+    lock_dc: int | None = None
+    lights: list[RoomLight] = field(default_factory=list)
+    traps: list[RoomTrap] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "polygon_id": self.polygon_id,
+            "vertices": [[round(x, 2), round(y, 2)] for x, y in self.vertices],
+            "area_px": round(self.area_px, 2),
+            "centroid": [round(self.centroid[0], 2), round(self.centroid[1], 2)],
+            "bbox": [round(v, 2) for v in self.bbox],
+            "room_id": self.room_id,
+            "pin_ids": list(self.pin_ids),
+            "portal_ids": list(self.portal_ids),
+            "adjacent_room_ids": list(self.adjacent_room_ids),
+            "locked": self.locked,
+            "lock_dc": self.lock_dc,
+            "lights": [lt.to_dict() for lt in self.lights],
+            "traps": [tr.to_dict() for tr in self.traps],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> RoomPolygon:
+        raw_verts = data.get("vertices", [])
+        verts = [(float(pt[0]), float(pt[1])) for pt in raw_verts]
+        raw_c = data.get("centroid", [0.0, 0.0])
+        raw_b = data.get("bbox", [0.0, 0.0, 0.0, 0.0])
+        raw_dc = data.get("lock_dc")
+        return cls(
+            polygon_id=str(data["polygon_id"]),
+            vertices=verts,
+            area_px=float(data.get("area_px", 0.0)),
+            centroid=(float(raw_c[0]), float(raw_c[1])),
+            bbox=(float(raw_b[0]), float(raw_b[1]), float(raw_b[2]), float(raw_b[3])),
+            room_id=str(data.get("room_id", "")),
+            pin_ids=[str(v) for v in data.get("pin_ids", [])],
+            portal_ids=[str(v) for v in data.get("portal_ids", [])],
+            adjacent_room_ids=[str(v) for v in data.get("adjacent_room_ids", [])],
+            locked=bool(data.get("locked", False)),
+            lock_dc=int(raw_dc) if raw_dc is not None else None,
+            lights=[RoomLight.from_dict(lt) for lt in data.get("lights", [])],
+            traps=[RoomTrap.from_dict(tr) for tr in data.get("traps", [])],
+        )

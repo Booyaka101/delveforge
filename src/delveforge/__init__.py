@@ -2,6 +2,7 @@
 
 __version__ = "1.0.0"
 
+from .foundry_live import FoundryPushConfig, FoundryPushResult
 from .models import (
     AdventureData,
     DelveForgeError,
@@ -11,6 +12,10 @@ from .models import (
     MapPin,
     Portal,
     RoomEntry,
+    RoomLight,
+    RoomPolygon,
+    RoomTrap,
+    VectorGeometry,
     WallSegment,
 )
 
@@ -19,10 +24,16 @@ __all__ = [
     "AdventureData",
     "DelveForgeError",
     "DocBlock",
+    "FoundryPushConfig",
+    "FoundryPushResult",
     "GridInfo",
     "MapCandidate",
     "MapPin",
     "Portal",
     "RoomEntry",
+    "RoomLight",
+    "RoomPolygon",
+    "RoomTrap",
+    "VectorGeometry",
     "WallSegment",
 ]

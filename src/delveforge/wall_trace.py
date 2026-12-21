@@ -9,7 +9,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from .models import GridInfo, MapPin, Portal, WallSegment
+from .models import GridInfo, MapPin, Portal, VectorGeometry, WallSegment
 
 
 def _fundamental_period(profile: np.ndarray, min_p: int = 16, max_p: int = 200) -> tuple[int, float, float, float]:
@@ -468,6 +468,112 @@ def vectorize_wall_mask(
     return _merge_collinear_segments(segments)
 
 
+def _snap_wall_endpoints(
+    segments: list[WallSegment],
+    snap_tol: float = 2.5,
+) -> list[WallSegment]:
+    """Snap near-coincident endpoints and remove duplicate/reversed vector wall segments."""
+    if not segments:
+        return []
+
+    centers: list[tuple[float, float]] = []
+    counts: list[int] = []
+
+    def _cluster(x: float, y: float) -> int:
+        best_idx = -1
+        best_d = snap_tol
+        for idx, (cx, cy) in enumerate(centers):
+            d = math.hypot(x - cx, y - cy)
+            if d <= best_d:
+                best_d = d
+                best_idx = idx
+        if best_idx >= 0:
+            n = counts[best_idx]
+            cx, cy = centers[best_idx]
+            centers[best_idx] = ((cx * n + x) / (n + 1), (cy * n + y) / (n + 1))
+            counts[best_idx] = n + 1
+            return best_idx
+        centers.append((x, y))
+        counts.append(1)
+        return len(centers) - 1
+
+    edges: list[tuple[int, int, int, int]] = []
+    for seg in segments:
+        u = _cluster(seg.x0, seg.y0)
+        v = _cluster(seg.x1, seg.y1)
+        if u != v:
+            edges.append((u, v, seg.door, seg.ds))
+
+    seen: set[tuple[int, int]] = set()
+    out: list[WallSegment] = []
+    for u, v, door, ds in edges:
+        key = (u, v) if u < v else (v, u)
+        if key in seen:
+            continue
+        seen.add(key)
+        p0, p1 = centers[u], centers[v]
+        if math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 1.0:
+            continue
+        out.append(
+            WallSegment(
+                wall_id=f"w_{len(out) + 1}",
+                x0=round(p0[0], 2),
+                y0=round(p0[1], 2),
+                x1=round(p1[0], 2),
+                y1=round(p1[1], 2),
+                door=door,
+                ds=ds,
+            )
+        )
+    return out
+
+
+def _estimate_axis_vector_spacing(coords: list[float], min_p: float = 14.0, max_p: float = 220.0) -> tuple[int, float, float] | None:
+    """Estimate dominant periodic spacing (pixels), offset, and consistency from sorted line positions."""
+    if len(coords) < 3:
+        return None
+    # Deduplicate positions within 2px
+    dedup: list[float] = []
+    for c in sorted(coords):
+        if not dedup or c - dedup[-1] > 2.0:
+            dedup.append(c)
+    if len(dedup) < 3:
+        return None
+    diffs = [round(dedup[i + 1] - dedup[i]) for i in range(len(dedup) - 1)]
+    valid = [d for d in diffs if min_p <= d <= max_p]
+    if len(valid) < 2:
+        return None
+    median_p = float(np.median(valid))
+    inliers = [d for d in valid if abs(d - median_p) <= 2.5]
+    consistency = len(inliers) / max(1, len(valid))
+    if len(inliers) < 2 or consistency < 0.55:
+        return None
+    ppg = max(16, int(round(float(np.mean(inliers)))))
+    offsets = [c % ppg for c in dedup]
+    off = round(float(np.median(offsets)), 2)
+    return ppg, off, round(min(1.0, consistency), 4)
+
+
+def detect_vector_grid(grid_lines_x: list[float], grid_lines_y: list[float]) -> GridInfo | None:
+    """Detect square grid geometry directly from thin PDF vector grid lines when periodic."""
+    rx = _estimate_axis_vector_spacing(grid_lines_x)
+    ry = _estimate_axis_vector_spacing(grid_lines_y)
+    if rx is None or ry is None:
+        return None
+    px, ox, cx = rx
+    py, oy, cy = ry
+    if abs(px - py) > 3:
+        return None
+    ppg = int(round(0.5 * (px + py)))
+    return GridInfo(
+        grid_type="square",
+        pixels_per_grid=max(16, ppg),
+        offset_x=ox,
+        offset_y=oy,
+        confidence=round(0.5 * (cx + cy), 4),
+    )
+
+
 def _merge_collinear_segments(segments: list[WallSegment], angle_tol_deg: float = 6.0, gap_tol: float = 5.0) -> list[WallSegment]:
     """Merge nearly collinear touching wall fragments into clean straight segments."""
     if len(segments) <= 1:
@@ -574,6 +680,24 @@ def _gap_has_door_signal(
     return door_ink_frac >= 0.04
 
 
+def _gap_has_vector_door_hint(
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    door_hints: list[tuple[float, float, float, float]] | None,
+) -> bool:
+    """Return True if any extracted PDF vector door leaf or swing arc bridges the wall gap."""
+    if not door_hints:
+        return False
+    cx, cy = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
+    gap = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+    tol = max(14.0, gap * 0.65)
+    for hx0, hy0, hx1, hy1 in door_hints:
+        hcx, hcy = 0.5 * (hx0 + hx1), 0.5 * (hy0 + hy1)
+        if math.hypot(hcx - cx, hcy - cy) <= tol:
+            return True
+    return False
+
+
 def detect_portals(
     image_rgb: np.ndarray,
     walls: list[WallSegment],
@@ -581,6 +705,7 @@ def detect_portals(
     pins: list[MapPin] | None = None,
     *,
     wall_threshold: int = 95,
+    vector_door_hints: list[tuple[float, float, float, float]] | None = None,
 ) -> list[Portal]:
     """Detect door portals in collinear wall gaps and near secret ('S') map markers."""
     gray = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2GRAY)
@@ -641,7 +766,8 @@ def detect_portals(
                 continue
 
             near_secret = any(math.hypot(sp.x - cx, sp.y - cy) <= ppg * 0.9 for sp in secret_pins)
-            if near_secret or _gap_has_door_signal(gray, p0, p1, wall_threshold, dark_mode=dark_mode):
+            has_vec_door = _gap_has_vector_door_hint(p0, p1, vector_door_hints)
+            if near_secret or has_vec_door or _gap_has_door_signal(gray, p0, p1, wall_threshold, dark_mode=dark_mode):
                 used_centers.append((cx, cy))
                 portals.append(
                     Portal(
@@ -769,6 +895,69 @@ def split_walls_for_portals(
     return out
 
 
+def trace_walls_from_vectors(
+    vector_geometry: VectorGeometry,
+    image_rgb: np.ndarray,
+    *,
+    pins: list[MapPin] | None = None,
+    override_pixels_per_grid: int | None = None,
+    wall_threshold: int = 95,
+    erase_rects: list[tuple[int, int, int, int]] | None = None,
+) -> tuple[list[WallSegment], list[Portal], GridInfo, np.ndarray]:
+    """Build walls, portals, and grid directly from native PDF vector linework without raster thresholding."""
+    h, w = image_rgb.shape[:2]
+    if override_pixels_per_grid is not None and override_pixels_per_grid >= 8:
+        grid_info = GridInfo(
+            grid_type="square",
+            pixels_per_grid=int(override_pixels_per_grid),
+            offset_x=0.0,
+            offset_y=0.0,
+            confidence=1.0,
+        )
+    else:
+        grid_info = detect_vector_grid(
+            vector_geometry.grid_lines_x, vector_geometry.grid_lines_y
+        ) or detect_grid(image_rgb)
+
+    walls: list[WallSegment] = []
+    for seg in vector_geometry.wall_segments:
+        mx, my = 0.5 * (seg.x0 + seg.x1), 0.5 * (seg.y0 + seg.y1)
+        if any(rx0 <= mx <= rx1 and ry0 <= my <= ry1 for rx0, ry0, rx1, ry1 in (erase_rects or [])):
+            continue
+        walls.append(
+            WallSegment(
+                wall_id=f"w_{len(walls) + 1}",
+                x0=seg.x0,
+                y0=seg.y0,
+                x1=seg.x1,
+                y1=seg.y1,
+                door=seg.door,
+                ds=seg.ds,
+            )
+        )
+
+    portals = detect_portals(
+        image_rgb,
+        walls,
+        grid_info,
+        pins=pins,
+        wall_threshold=wall_threshold,
+        vector_door_hints=vector_geometry.door_segments,
+    )
+    walls = split_walls_for_portals(walls, portals)
+
+    wall_mask = np.zeros((h, w), dtype=np.uint8)
+    for seg in walls:
+        cv2.line(
+            wall_mask,
+            (int(round(seg.x0)), int(round(seg.y0))),
+            (int(round(seg.x1)), int(round(seg.y1))),
+            255,
+            thickness=3,
+        )
+    return walls, portals, grid_info, wall_mask
+
+
 def trace_walls_and_portals(
     image_rgb: np.ndarray,
     *,
@@ -778,8 +967,18 @@ def trace_walls_and_portals(
     wall_min_thickness: int = 3,
     hatch_suppression: bool = True,
     erase_rects: list[tuple[int, int, int, int]] | None = None,
+    vector_geometry: VectorGeometry | None = None,
 ) -> tuple[list[WallSegment], list[Portal], GridInfo, np.ndarray]:
-    """Detect grid, suppress grid lines, vectorize walls, and extract door portals."""
+    """Detect grid, suppress grid lines, vectorize walls (preferring native PDF vectors when present), and extract portals."""
+    if vector_geometry is not None and vector_geometry.has_vector_walls:
+        return trace_walls_from_vectors(
+            vector_geometry,
+            image_rgb,
+            pins=pins,
+            override_pixels_per_grid=override_pixels_per_grid,
+            wall_threshold=wall_threshold,
+            erase_rects=erase_rects,
+        )
     grid_info = detect_grid(image_rgb, override_pixels_per_grid=override_pixels_per_grid)
     wall_mask = extract_wall_mask(
         image_rgb,

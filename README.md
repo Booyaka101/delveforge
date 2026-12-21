@@ -3,8 +3,8 @@
 DelveForge (`delveforge`) is an offline Windows 11 + CUDA desktop workbench and CLI that turns a third-party tabletop RPG dungeon PDF into four ready-to-play outputs:
 
 1. A spoiler-free `player_map.png` with room numbers, secret (`S`), and trap (`T`) labels scrubbed cleanly off the floor texture.
-2. A Universal VTT file (`map.dd2vtt`) with detected grid spacing (`pixels_per_grid`), vectorized `line_of_sight` walls free of interior grid clutter, and doorway `portals`.
-3. A Foundry VTT v11-v14 compatible module (`foundry_module.zip`) bundling `module.json`, `packs/scenes.json`, `packs/journals.json`, linked `Note` pins (`entryId` -> `JournalEntry`), and a world-importer script (`scripts/delveforge-import.mjs`).
+2. A Universal VTT file (`map.dd2vtt`) with detected grid spacing (`pixels_per_grid`), vectorized `line_of_sight` walls (extracted natively from PDF vector drawings when present, with seamless raster fallback) free of interior grid clutter, and doorway `portals`.
+3. A Foundry VTT v11-v14 compatible module (`foundry_module.zip`) bundling `module.json`, `packs/scenes.json`, `packs/journals.json`, linked `Note` pins (`entryId` -> `JournalEntry`), planar room `Region` polygons, spatially linked `AmbientLight` sources and locked doors (`ds=2`), a world-importer script (`scripts/delveforge-import.mjs`), and an opt-in Foundry v14 live push client.
 4. An Obsidian Markdown vault (`obsidian/`) with room notes, `> [!quote] Read Aloud` callouts, statblock tables, and `[[wikilinks]]`.
 
 ![DelveForge Workbench](docs/workbench.png)
@@ -66,6 +66,8 @@ Key flags:
 - `--use-layout-deform`: Opt in to `PP-DocLayoutV4` geometric roll/shear/perspective correction on photographed or skewed PDF pages.
 - `--ocr-mode {auto,paddle,pymupdf}`: `auto` uses PyMuPDF on selectable-text pages and routes image-only scanned pages to `PaddleOCR-VL-1.8`. `paddle` forces `PaddleOCR-VL-1.8` on all prose pages.
 - `--no-ai`: Skip neural models and run fast deterministic OpenCV Telea inpainting + morphological masking.
+- `--no-vector-walls`: Bypass native PDF vector wall extraction (`page.get_drawings()`) and force raster wall tracing.
+- `--foundry-url URL`: Opt-in Foundry VTT v14 live push endpoint (pairs with `--foundry-token`, `--foundry-world`, and `--foundry-dry-run`).
 - `--json`: Emit machine-readable build summary JSON.
 
 ### 2. Interactive Canvas Workbench
@@ -106,7 +108,7 @@ Unzip `foundry_module.zip` into your Foundry `Data/modules/<module-id>/` directo
 ## Limitations (v1 Scope)
 
 - Scoped to single-PDF dungeon/location adventures with 2D top-down maps and numbered room keys (`1.`, `1A.`, `Area 4`, `Room 12`, `S1.`).
-- Isometric maps, multi-book campaign linking, live Foundry WebSocket pushing, and system-specific 5e/PF2e Actor/Item compendium generation are left for v2.
+- Isometric maps, multi-book campaign linking, live Foundry WebSocket sessions, and system-specific 5e/PF2e Actor/Item compendium generation remain out of scope (opt-in Foundry v14 REST/relay live push is supported via `--foundry-url` and `POST /api/foundry/push`).
 - Foundry module packs ship as `packs/scenes.json` and `packs/journals.json` loaded by `scripts/delveforge-import.mjs` rather than pre-compiled binary LevelDB directories.
 - First-time neural runs download `PP-DocLayoutV4`, `PaddleOCR-VL-1.8`, `facebook/sam2.1-hiera-large`, and `big-lama.pt` from Hugging Face / GitHub releases (`--no-ai` works fully offline with zero weights).
 

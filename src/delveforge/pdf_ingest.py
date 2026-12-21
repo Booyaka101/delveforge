@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 from pathlib import Path
 from typing import Any
 
@@ -11,8 +12,13 @@ import numpy as np
 import pymupdf as fitz
 from PIL import Image
 
-from .models import DelveForgeError, MapCandidate
-from .wall_trace import _fundamental_period, _thin_line_response
+from .models import DelveForgeError, MapCandidate, VectorGeometry, WallSegment
+from .wall_trace import (
+    _fundamental_period,
+    _merge_collinear_segments,
+    _snap_wall_endpoints,
+    _thin_line_response,
+)
 
 
 def open_pdf(pdf_path: str | Path) -> fitz.Document:
@@ -310,6 +316,7 @@ def ingest_pdf(
                     "text_coverage": round(p_text_cov, 4),
                     "has_selectable_text": p_text_cov > 0.01,
                     "embedded_count": len(embedded),
+                    "vector_drawing_count": len(page.get_drawings()),
                 }
             )
     finally:
@@ -323,3 +330,455 @@ def ingest_pdf(
         "candidate_count": len(candidates),
     }
     return candidates, summary
+
+
+def _color_luma_and_chroma(color: Any) -> tuple[float, float] | None:
+    """Return normalized (luma, chroma) in [0, 1] for a PyMuPDF stroke/fill color tuple."""
+    if not color or not isinstance(color, (tuple, list)):
+        return None
+    if len(color) == 1:
+        g = float(color[0])
+        return (g, 0.0)
+    if len(color) == 3:
+        r, g, b = float(color[0]), float(color[1]), float(color[2])
+        luma = 0.299 * r + 0.587 * g + 0.114 * b
+        chroma = max(r, g, b) - min(r, g, b)
+        return (luma, chroma)
+    if len(color) == 4:
+        c, m, y, k = float(color[0]), float(color[1]), float(color[2]), float(color[3])
+        r = (1.0 - c) * (1.0 - k)
+        g = (1.0 - m) * (1.0 - k)
+        b = (1.0 - y) * (1.0 - k)
+        luma = 0.299 * r + 0.587 * g + 0.114 * b
+        chroma = max(r, g, b) - min(r, g, b)
+        return (luma, chroma)
+    return None
+
+
+def _is_structural_ink(
+    color: Any,
+    *,
+    inverted_blueprint: bool,
+    dark_luma_threshold: float,
+) -> bool:
+    """Return True if a vector stroke/fill color represents structural wall ink."""
+    lc = _color_luma_and_chroma(color)
+    if lc is None:
+        return False
+    luma, chroma = lc
+    if inverted_blueprint:
+        return luma >= (1.0 - dark_luma_threshold)
+    # Dark neutral ink OR strong chromatic ink (e.g. TSR blue walls)
+    return luma <= dark_luma_threshold or (chroma >= 0.25 and luma <= 0.65)
+
+
+def _is_door_color(color: Any, *, inverted_blueprint: bool) -> bool:
+    """Return True for chromatic door/wood/portal accents (e.g. brown/amber/crimson)."""
+    lc = _color_luma_and_chroma(color)
+    if lc is None:
+        return False
+    luma, chroma = lc
+    if inverted_blueprint:
+        return chroma >= 0.18 and luma >= 0.35
+    return chroma >= 0.15 and 0.12 <= luma <= 0.72
+
+
+def _tessellate_cubic_bezier(
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    p3: tuple[float, float],
+    steps: int = 8,
+) -> list[tuple[float, float]]:
+    """Sample a cubic Bezier curve into a compact polyline."""
+    pts: list[tuple[float, float]] = [p0]
+    for i in range(1, steps + 1):
+        t = i / steps
+        mt = 1.0 - t
+        x = (mt**3) * p0[0] + 3 * (mt**2) * t * p1[0] + 3 * mt * (t**2) * p2[0] + (t**3) * p3[0]
+        y = (mt**3) * p0[1] + 3 * (mt**2) * t * p1[1] + 3 * mt * (t**2) * p2[1] + (t**3) * p3[1]
+        pts.append((x, y))
+    return pts
+
+
+def _clip_segment_to_bounds(
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    width: float,
+    height: float,
+) -> tuple[float, float, float, float] | None:
+    """Liang-Barsky clip of a 2D line segment to [0, width] x [0, height]."""
+    dx = x1 - x0
+    dy = y1 - y0
+    t0, t1 = 0.0, 1.0
+    for p, q in (
+        (-dx, x0),
+        (dx, width - x0),
+        (-dy, y0),
+        (dy, height - y0),
+    ):
+        if abs(p) <= 1e-12:
+            if q < 0.0:
+                return None
+        else:
+            r = q / p
+            if p < 0.0:
+                if r > t1:
+                    return None
+                t0 = max(t0, r)
+            else:
+                if r < t0:
+                    return None
+                t1 = min(t1, r)
+    if t1 < t0:
+        return None
+    return (x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy)
+
+
+def _extract_rect_bar_centerline(
+    rx0: float,
+    ry0: float,
+    rx1: float,
+    ry1: float,
+) -> tuple[float, float, float, float]:
+    """Collapse an elongated filled wall/door rectangle onto its long-axis centerline."""
+    rw = rx1 - rx0
+    rh = ry1 - ry0
+    if rw >= rh:
+        my = 0.5 * (ry0 + ry1)
+        return (rx0, my, rx1, my)
+    mx = 0.5 * (rx0 + rx1)
+    return (mx, ry0, mx, ry1)
+
+
+def extract_pdf_vector_geometry(
+    pdf_source: str | Path | fitz.Document,
+    page_index: int,
+    map_width: int,
+    map_height: int,
+    bbox_pdf: tuple[float, float, float, float] | None = None,
+    *,
+    min_wall_thickness_px: float = 3.0,
+    max_wall_bar_px: float = 28.0,
+    min_segment_len: float = 10.0,
+    dark_luma_threshold: float = 0.55,
+) -> VectorGeometry:
+    """Extract structural walls, door hints, and grid lines natively via PyMuPDF page.get_drawings()."""
+    close_doc = False
+    if isinstance(pdf_source, fitz.Document):
+        doc = pdf_source
+    else:
+        doc = open_pdf(pdf_source)
+        close_doc = True
+
+    try:
+        if page_index < 0 or page_index >= len(doc):
+            raise DelveForgeError(f"Page index {page_index} out of range (0..{len(doc) - 1}).")
+        page = doc[page_index]
+        drawings = page.get_drawings()
+        if not drawings:
+            return VectorGeometry(page_index=page_index, raw_drawing_count=0)
+
+        bx0, by0, bx1, by1 = (
+            bbox_pdf
+            if bbox_pdf is not None
+            else (0.0, 0.0, float(page.rect.width), float(page.rect.height))
+        )
+        bw_pdf = max(1e-6, bx1 - bx0)
+        bh_pdf = max(1e-6, by1 - by0)
+        sx = float(map_width) / bw_pdf
+        sy = float(map_height) / bh_pdf
+        s_avg = 0.5 * (sx + sy)
+        target_rect = fitz.Rect(bx0, by0, bx1, by1)
+        map_area = max(1.0, float(map_width * map_height))
+
+        def _to_px(pt: Any) -> tuple[float, float]:
+            return ((float(pt.x) - bx0) * sx, (float(pt.y) - by0) * sy)
+
+        # Detect dark-blueprint vector maps from large dark background fill rects
+        inverted_blueprint = False
+        for d in drawings:
+            fill = d.get("fill")
+            rect = d.get("rect")
+            if fill is None or rect is None:
+                continue
+            inter = target_rect & fitz.Rect(rect)
+            if inter.is_empty:
+                continue
+            area_px = float(inter.width * sx * inter.height * sy)
+            lc = _color_luma_and_chroma(fill)
+            if area_px >= 0.45 * map_area and lc is not None and lc[0] < 0.30:
+                inverted_blueprint = True
+                break
+
+        raw_walls: list[WallSegment] = []
+        door_segments: list[tuple[float, float, float, float]] = []
+        grid_x: list[float] = []
+        grid_y: list[float] = []
+        max_door_len = max(140.0, 0.22 * min(map_width, map_height))
+
+        def _record_line(
+            p0: tuple[float, float],
+            p1: tuple[float, float],
+            *,
+            stroke_px: float,
+            stroke_color: Any,
+            is_dashed: bool,
+            is_curve: bool = False,
+        ) -> None:
+            clipped = _clip_segment_to_bounds(p0[0], p0[1], p1[0], p1[1], float(map_width), float(map_height))
+            if clipped is None:
+                return
+            cx0, cy0, cx1, cy1 = clipped
+            length = math.hypot(cx1 - cx0, cy1 - cy0)
+            if length < min_segment_len:
+                return
+
+            # Classify thin or faint axis-aligned hairlines as grid lines rather than structural walls
+            is_thin = stroke_px < min_wall_thickness_px
+            is_ink = _is_structural_ink(
+                stroke_color,
+                inverted_blueprint=inverted_blueprint,
+                dark_luma_threshold=dark_luma_threshold,
+            )
+            if is_thin or not is_ink or is_dashed:
+                if abs(cx1 - cx0) <= 1.25 and length >= 0.25 * map_height and not is_curve:
+                    grid_x.append(round(0.5 * (cx0 + cx1), 2))
+                    return
+                if abs(cy1 - cy0) <= 1.25 and length >= 0.25 * map_width and not is_curve:
+                    grid_y.append(round(0.5 * (cy0 + cy1), 2))
+                    return
+                # Shorter chromatic or thinner ink strokes / curves are door leaf or swing-arc hints
+                if min_segment_len <= length <= max_door_len and (
+                    _is_door_color(stroke_color, inverted_blueprint=inverted_blueprint)
+                    or (is_ink and stroke_px >= 0.75)
+                ):
+                    door_segments.append((round(cx0, 2), round(cy0, 2), round(cx1, 2), round(cy1, 2)))
+                return
+
+            # Chromatic medium-width short strokes can also be drawn door leaves
+            if (
+                min_segment_len <= length <= max_door_len
+                and _is_door_color(stroke_color, inverted_blueprint=inverted_blueprint)
+                and stroke_px < min_wall_thickness_px * 1.6
+            ):
+                door_segments.append((round(cx0, 2), round(cy0, 2), round(cx1, 2), round(cy1, 2)))
+                return
+
+            raw_walls.append(
+                WallSegment(
+                    wall_id=f"vw_{len(raw_walls) + 1}",
+                    x0=round(cx0, 2),
+                    y0=round(cy0, 2),
+                    x1=round(cx1, 2),
+                    y1=round(cy1, 2),
+                )
+            )
+
+        for d in drawings:
+            d_rect = d.get("rect")
+            if d_rect is not None:
+                dr = fitz.Rect(d_rect)
+                if dr.x1 < bx0 or dr.x0 > bx1 or dr.y1 < by0 or dr.y0 > by1:
+                    continue
+            stroke_opacity = d.get("stroke_opacity")
+            fill_opacity = d.get("fill_opacity")
+            stroke_color = d.get("color") if (stroke_opacity is None or float(stroke_opacity) >= 0.35) else None
+            fill_color = d.get("fill") if (fill_opacity is None or float(fill_opacity) >= 0.35) else None
+            width_pt = float(d.get("width") or 0.0)
+            stroke_px = width_pt * s_avg
+            dashes = str(d.get("dashes") or "").strip()
+            is_dashed = bool(dashes and dashes != "[] 0")
+
+            for item in d.get("items", []):
+                op = item[0]
+                if op == "l":
+                    if stroke_color is not None and stroke_px > 0.0:
+                        _record_line(
+                            _to_px(item[1]),
+                            _to_px(item[2]),
+                            stroke_px=stroke_px,
+                            stroke_color=stroke_color,
+                            is_dashed=is_dashed,
+                        )
+                elif op == "re":
+                    rect = item[1]
+                    rx0 = (float(rect.x0) - bx0) * sx
+                    ry0 = (float(rect.y0) - by0) * sy
+                    rx1 = (float(rect.x1) - bx0) * sx
+                    ry1 = (float(rect.y1) - by0) * sy
+                    rw, rh = abs(rx1 - rx0), abs(ry1 - ry0)
+                    short_side = min(rw, rh)
+                    long_side = max(rw, rh)
+                    # Skip full-page decorative border frames
+                    if rw >= 0.96 * map_width and rh >= 0.96 * map_height:
+                        continue
+
+                    # Filled thin rectangles: either structural wall bars or door leaves
+                    if fill_color is not None and long_side >= min_segment_len and short_side <= max_wall_bar_px:
+                        aspect = long_side / max(1e-3, short_side)
+                        if aspect >= 2.0:
+                            cx0, cy0, cx1, cy1 = _extract_rect_bar_centerline(
+                                min(rx0, rx1), min(ry0, ry1), max(rx0, rx1), max(ry0, ry1)
+                            )
+                            clipped = _clip_segment_to_bounds(
+                                cx0, cy0, cx1, cy1, float(map_width), float(map_height)
+                            )
+                            if clipped is not None:
+                                clen = math.hypot(clipped[2] - clipped[0], clipped[3] - clipped[1])
+                                if clen >= min_segment_len:
+                                    if (
+                                        _is_door_color(fill_color, inverted_blueprint=inverted_blueprint)
+                                        and clen <= max_door_len
+                                    ):
+                                        door_segments.append(tuple(round(v, 2) for v in clipped))  # type: ignore[arg-type]
+                                        continue
+                                    if short_side >= max(2.0, min_wall_thickness_px * 0.75) and _is_structural_ink(
+                                        fill_color,
+                                        inverted_blueprint=inverted_blueprint,
+                                        dark_luma_threshold=dark_luma_threshold,
+                                    ):
+                                        raw_walls.append(
+                                            WallSegment(
+                                                wall_id=f"vw_{len(raw_walls) + 1}",
+                                                x0=round(clipped[0], 2),
+                                                y0=round(clipped[1], 2),
+                                                x1=round(clipped[2], 2),
+                                                y1=round(clipped[3], 2),
+                                            )
+                                        )
+                                        continue
+                                    # Very thin filled grid lines
+                                    if short_side < min_wall_thickness_px:
+                                        if rw < rh and clen >= 0.25 * map_height:
+                                            grid_x.append(round(0.5 * (clipped[0] + clipped[2]), 2))
+                                        elif rh < rw and clen >= 0.25 * map_width:
+                                            grid_y.append(round(0.5 * (clipped[1] + clipped[3]), 2))
+                                        continue
+
+                    # Hollow stroked room rectangle -> emit 4 boundary edges
+                    if stroke_color is not None and stroke_px > 0.0 and short_side > max_wall_bar_px * 0.5:
+                        corners = [(rx0, ry0), (rx1, ry0), (rx1, ry1), (rx0, ry1)]
+                        for k in range(4):
+                            _record_line(
+                                corners[k],
+                                corners[(k + 1) % 4],
+                                stroke_px=stroke_px,
+                                stroke_color=stroke_color,
+                                is_dashed=is_dashed,
+                            )
+                elif op == "qu":
+                    if stroke_color is not None and stroke_px > 0.0:
+                        quad = item[1]
+                        qpts = [_to_px(quad.ul), _to_px(quad.ur), _to_px(quad.lr), _to_px(quad.ll)]
+                        for k in range(4):
+                            _record_line(
+                                qpts[k],
+                                qpts[(k + 1) % 4],
+                                stroke_px=stroke_px,
+                                stroke_color=stroke_color,
+                                is_dashed=is_dashed,
+                            )
+                elif op == "c":
+                    if stroke_color is not None and stroke_px > 0.0:
+                        p0, p1, p2, p3 = _to_px(item[1]), _to_px(item[2]), _to_px(item[3]), _to_px(item[4])
+                        chord = math.hypot(p3[0] - p0[0], p3[1] - p0[1])
+                        if stroke_px < min_wall_thickness_px and min_segment_len <= chord <= max_door_len:
+                            # Door swing arc hint: record chord as door candidate
+                            clipped = _clip_segment_to_bounds(
+                                p0[0], p0[1], p3[0], p3[1], float(map_width), float(map_height)
+                            )
+                            if clipped is not None:
+                                door_segments.append(tuple(round(v, 2) for v in clipped))  # type: ignore[arg-type]
+                        elif stroke_px >= min_wall_thickness_px and _is_structural_ink(
+                            stroke_color,
+                            inverted_blueprint=inverted_blueprint,
+                            dark_luma_threshold=dark_luma_threshold,
+                        ):
+                            poly_pts = _tessellate_cubic_bezier(p0, p1, p2, p3, steps=8)
+                            for k in range(len(poly_pts) - 1):
+                                _record_line(
+                                    poly_pts[k],
+                                    poly_pts[k + 1],
+                                    stroke_px=stroke_px,
+                                    stroke_color=stroke_color,
+                                    is_dashed=is_dashed,
+                                    is_curve=True,
+                                )
+
+        cleaned_walls = _snap_wall_endpoints(raw_walls, snap_tol=2.5)
+        merged_walls = _merge_collinear_segments(cleaned_walls, angle_tol_deg=3.0, gap_tol=3.0)
+
+        return VectorGeometry(
+            page_index=page_index,
+            wall_segments=merged_walls,
+            door_segments=door_segments,
+            grid_lines_x=sorted(set(grid_x)),
+            grid_lines_y=sorted(set(grid_y)),
+            raw_drawing_count=len(drawings),
+        )
+    finally:
+        if close_doc:
+            doc.close()
+
+
+def extract_pdf_map_labels(
+    pdf_source: str | Path | fitz.Document,
+    page_index: int,
+    map_width: int,
+    map_height: int,
+    bbox_pdf: tuple[float, float, float, float] | None = None,
+) -> list[dict[str, Any]]:
+    """Extract selectable PDF room/secret/trap labels mapped to map pixel bounding boxes."""
+    import re
+
+    token_re = re.compile(r"^(?:[1-9]\d{0,2}[A-F]?|[ST]\d{0,2})$")
+    close_doc = False
+    if isinstance(pdf_source, fitz.Document):
+        doc = pdf_source
+    else:
+        doc = open_pdf(pdf_source)
+        close_doc = True
+
+    try:
+        if page_index < 0 or page_index >= len(doc):
+            return []
+        page = doc[page_index]
+        bx0, by0, bx1, by1 = (
+            bbox_pdf
+            if bbox_pdf is not None
+            else (0.0, 0.0, float(page.rect.width), float(page.rect.height))
+        )
+        sx = float(map_width) / max(1e-6, bx1 - bx0)
+        sy = float(map_height) / max(1e-6, by1 - by0)
+
+        labels: list[dict[str, Any]] = []
+        for word in page.get_text("words"):
+            if len(word) < 5:
+                continue
+            wx0, wy0, wx1, wy1, raw_txt = float(word[0]), float(word[1]), float(word[2]), float(word[3]), str(word[4])
+            tok = raw_txt.strip(" .,:;()[]").upper()
+            if not token_re.match(tok):
+                continue
+            if wx1 < bx0 or wx0 > bx1 or wy1 < by0 or wy0 > by1:
+                continue
+            px0 = max(0, int(math.floor((wx0 - bx0) * sx)) - 2)
+            py0 = max(0, int(math.floor((wy0 - by0) * sy)) - 2)
+            px1 = min(map_width, int(math.ceil((wx1 - bx0) * sx)) + 2)
+            py1 = min(map_height, int(math.ceil((wy1 - by0) * sy)) + 2)
+            if px1 - px0 < 4 or py1 - py0 < 4:
+                continue
+            labels.append(
+                {
+                    "token": tok,
+                    "score": 0.99,
+                    "bbox": (px0, py0, px1, py1),
+                    "badged": True,
+                }
+            )
+        return labels
+    finally:
+        if close_doc:
+            doc.close()
