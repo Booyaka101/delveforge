@@ -17,9 +17,11 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .foundry_live import FoundryPushConfig, TransportFn, push_to_foundry_v14
 from .map_scrub import build_stroke_mask, inpaint_map
-from .models import DelveForgeError, GridInfo, MapPin, Portal, WallSegment
+from .models import DelveForgeError, GridInfo, MapPin, Portal, RoomEntry, RoomPolygon, WallSegment
 from .pipeline import export_from_state, run_build
+from .topology import build_room_topology
 from .wall_trace import trace_walls_and_portals
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -59,11 +61,21 @@ class ScrubRequest(BaseModel):
     use_ai: bool | None = None
 
 
+class FoundryPushRequest(BaseModel):
+    base_url: str
+    api_key: str = ""
+    world_id: str = ""
+    timeout_s: float = Field(default=15.0, gt=0.0, le=120.0)
+    verify_status: bool = True
+    dry_run: bool = False
+
+
 def create_app(
     work_dir: str | Path,
     *,
     initial_pdf: str | Path | None = None,
     use_ai: bool = True,
+    foundry_transport: TransportFn | None = None,
 ) -> FastAPI:
     """Create a configured FastAPI application bound to a project output directory."""
     workspace = Path(work_dir)
@@ -237,6 +249,18 @@ def create_app(
             st["walls"] = [w.to_dict() for w in walls]
             st["portals"] = [p.to_dict() for p in portals]
             st["grid"] = grid_info.to_dict()
+            rooms = [RoomEntry.from_dict(r) for r in st.get("rooms", [])]
+            room_polygons = build_room_topology(
+                walls,
+                portals,
+                rooms,
+                pins,
+                pixels_per_grid=grid_info.pixels_per_grid,
+                map_size=(int(player_rgb.shape[1]), int(player_rgb.shape[0])),
+            )
+            st["room_polygons"] = [rp.to_dict() for rp in room_polygons]
+            st["portals"] = [p.to_dict() for p in portals]
+            st["wall_source"] = "raster"
             st["params"] = {
                 **st.get("params", {}),
                 "wall_threshold": req.wall_threshold,
@@ -335,6 +359,45 @@ def create_app(
                     "downloads": dict(_download_urls),
                 }
             )
+
+    @app.post("/api/foundry/push")
+    def foundry_push(req: FoundryPushRequest) -> JSONResponse:
+        with work_lock:
+            st = _require_state()
+            player_path = workspace / "player_map.png"
+            if not player_path.exists():
+                raise HTTPException(status_code=404, detail="player_map.png not found.")
+            player_rgb = np.asarray(Image.open(player_path).convert("RGB"), dtype=np.uint8)
+            rooms = [RoomEntry.from_dict(r) for r in st.get("rooms", [])]
+            pins = [MapPin.from_dict(p) for p in st.get("pins", [])]
+            walls = [WallSegment.from_dict(w) for w in st.get("walls", [])]
+            portals = [Portal.from_dict(p) for p in st.get("portals", [])]
+            grid_info = GridInfo.from_dict(st.get("grid", {}))
+            room_polygons = [RoomPolygon.from_dict(rp) for rp in st.get("room_polygons", [])]
+            cfg = FoundryPushConfig(
+                base_url=req.base_url,
+                api_key=req.api_key,
+                world_id=req.world_id,
+                timeout_s=req.timeout_s,
+                verify_status=req.verify_status,
+                dry_run=req.dry_run,
+            )
+            try:
+                res = push_to_foundry_v14(
+                    cfg,
+                    st.get("title", "Adventure"),
+                    player_rgb,
+                    rooms,
+                    pins,
+                    walls,
+                    portals,
+                    grid_info,
+                    room_polygons=room_polygons,
+                    transport=foundry_transport,
+                )
+            except DelveForgeError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            return JSONResponse(res.to_dict())
 
     @app.get("/api/assets/{filename}")
     def get_asset(filename: str) -> FileResponse:

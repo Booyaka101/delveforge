@@ -365,6 +365,7 @@ def detect_map_tokens(
     *,
     use_ocr: bool = False,
     custom_detector: Callable[[np.ndarray], list[dict[str, Any]]] | None = None,
+    extra_candidates: list[dict[str, Any]] | None = None,
 ) -> list[MapPin]:
     """Detect printed room numbers, S (secret), and T (trap) labels on a 2D map image."""
     room_map: dict[str, RoomEntry] = {r.room_id.upper(): r for r in (rooms or [])}
@@ -374,7 +375,7 @@ def detect_map_tokens(
     else:
         gray = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2GRAY)
         badge_boxes = _extract_badge_regions(gray)
-        raw_cands = []
+        raw_cands = list(extra_candidates or [])
         used_badge_boxes: list[tuple[int, int, int, int]] = []
         for box in badge_boxes:
             token, score = _read_badge_text(gray, box)
@@ -818,6 +819,7 @@ def scrub_map(
     dilate_px: int = 4,
     extra_erase_rects: list[tuple[int, int, int, int]] | None = None,
     custom_detector: Callable[[np.ndarray], list[dict[str, Any]]] | None = None,
+    extra_candidates: list[dict[str, Any]] | None = None,
 ) -> tuple[np.ndarray, list[MapPin], np.ndarray, str]:
     """Full map scrubbing step: detect pins -> build mask -> inpaint player_map."""
     pins = detect_map_tokens(
@@ -825,6 +827,7 @@ def scrub_map(
         rooms=rooms,
         use_ocr=use_ocr,
         custom_detector=custom_detector,
+        extra_candidates=extra_candidates,
     )
     mask = build_inpaint_mask(
         image_rgb,
