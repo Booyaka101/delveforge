@@ -169,6 +169,8 @@ def _snap_segments(
 
     indexed: list[tuple[int, int]] = []
     for x0, y0, x1, y1 in raw_segments:
+        if not (math.isfinite(x0) and math.isfinite(y0) and math.isfinite(x1) and math.isfinite(y1)):
+            continue
         if math.hypot(x1 - x0, y1 - y0) < 1e-3:
             continue
         u = _assign_point((x0, y0))
