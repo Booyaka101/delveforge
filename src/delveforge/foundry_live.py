@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import http.client
 import json
+import math
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -53,6 +55,10 @@ class FoundryPushResult:
 
 def _validate_base_url(base_url: str) -> str:
     cleaned = base_url.strip().rstrip("/")
+    if any(ch.isspace() or ord(ch) < 32 for ch in cleaned):
+        raise DelveForgeError(
+            f"Invalid Foundry base URL '{base_url}'. URL must not contain whitespace or control characters."
+        )
     parsed = urllib.parse.urlparse(cleaned)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise DelveForgeError(
@@ -80,8 +86,12 @@ def _urllib_transport(
     except urllib.error.HTTPError as exc:
         err_body = exc.read() if hasattr(exc, "read") else b""
         return int(exc.code), err_body
+    except TimeoutError as exc:
+        raise DelveForgeError(f"Foundry endpoint '{url}' timed out after {timeout_s:g}s.") from exc
     except urllib.error.URLError as exc:
         raise DelveForgeError(f"Failed to reach Foundry endpoint '{url}': {exc.reason}") from exc
+    except (http.client.HTTPException, OSError) as exc:
+        raise DelveForgeError(f"Foundry endpoint '{url}' connection error: {exc}") from exc
 
 
 def _send_json_request(
@@ -125,8 +135,8 @@ def push_to_foundry_v14(
 ) -> FoundryPushResult:
     """Push journals and a v14 scene (walls, doors, lights, regions) to a live Foundry v14 endpoint."""
     base_url = _validate_base_url(config.base_url)
-    if config.timeout_s <= 0:
-        raise DelveForgeError("Foundry push timeout_s must be positive.")
+    if not math.isfinite(config.timeout_s) or config.timeout_s <= 0:
+        raise DelveForgeError("Foundry push timeout_s must be a finite positive number.")
 
     manifest, journals, scenes = build_foundry_data(
         title,

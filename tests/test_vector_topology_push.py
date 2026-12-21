@@ -5,6 +5,8 @@ from __future__ import annotations
 import builtins
 import json
 import math
+import socket
+import threading
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -13,6 +15,7 @@ import numpy as np
 import pymupdf as fitz
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from delveforge.cli import main as cli_main
 from delveforge.exporters import build_foundry_data
@@ -490,3 +493,138 @@ def test_vector_pipeline_end_to_end_and_foundry_v14_live_push(tmp_path: Path) ->
     cli_state = json.loads((cli_out / "project_state.json").read_text(encoding="utf-8"))
     assert cli_state["wall_source"] == "raster"
     assert cli_state["foundry_push"]["dry_run"] is True
+
+
+def test_edge_cases_zero_drawings_degenerate_polylines_and_foundry_timeout(tmp_path: Path) -> None:
+    """Verify raster fallback on 0-drawing PDFs, degenerate polylines, empty prose, and live push timeouts."""
+    # 1. PDF with zero vector drawings falls back cleanly to raster wall tracing
+    pdf_zero = tmp_path / "zero_drawings.pdf"
+    img = np.full((512, 512, 3), 240, dtype=np.uint8)
+    for k in range(0, 512, 64):
+        img[:, k] = 200
+        img[k, :] = 200
+    img[60:68, 60:452] = 20
+    img[444:452, 60:452] = 20
+    img[60:452, 60:68] = 20
+    img[60:452, 444:452] = 20
+    img_path = tmp_path / "raster_only.png"
+    Image.fromarray(img).save(img_path)
+
+    doc = fitz.open()
+    page = doc.new_page(width=400, height=400)
+    page.insert_image(fitz.Rect(20, 20, 380, 380), filename=str(img_path))
+    doc.save(pdf_zero)
+    doc.close()
+
+    vg = extract_pdf_vector_geometry(pdf_zero, 0, 512, 512)
+    assert vg.raw_drawing_count == 0
+    assert not vg.has_vector_walls
+    st = run_build(pdf_zero, tmp_path / "zero_out", use_ai=False)
+    assert st["wall_source"] == "raster"
+    assert len(st["walls"]) >= 4
+
+    # 2. Degenerate, open, self-intersecting, and non-finite wall polylines in both backends
+    open_chain = [
+        WallSegment("o1", 0, 0, 100, 0),
+        WallSegment("o2", 100, 0, 100, 100),
+        WallSegment("o3", 100, 100, 0, 100),
+    ]
+    bowtie = [
+        WallSegment("b1", 0, 0, 100, 100),
+        WallSegment("b2", 100, 100, 100, 0),
+        WallSegment("b3", 100, 0, 0, 100),
+        WallSegment("b4", 0, 100, 0, 0),
+    ]
+    with_nan = [
+        WallSegment("r1", 0, 0, 100, 0),
+        WallSegment("r2", 100, 0, 100, 100),
+        WallSegment("r3", 100, 100, 0, 100),
+        WallSegment("r4", 0, 100, 0, 0),
+        WallSegment("bad", float("nan"), 0, 50, 50),
+    ]
+    for be in ("shapely", "pure"):
+        assert polygonize_walls(open_chain, backend=be) == []
+        bt_polys = polygonize_walls(bowtie, backend=be)
+        assert len(bt_polys) == 2
+        nan_polys = polygonize_walls(with_nan, backend=be)
+        assert len(nan_polys) == 1
+        assert math.isclose(nan_polys[0].area_px, 10000.0, rel_tol=1e-3)
+
+    # 3. Empty room prose and unlabeled pins link safely
+    empty_room = RoomEntry(room_id="", heading="", title="", read_aloud=[], body=[])
+    assert extract_prose_features(empty_room) == {
+        "locked": False,
+        "lock_dc": None,
+        "lock_directions": [],
+        "lights": [],
+        "traps": [],
+    }
+    linked = build_room_topology(
+        with_nan[:4],
+        [],
+        [empty_room],
+        [MapPin("pin_empty", "", "", "room", 50.0, 50.0, (45, 45, 55, 55))],
+    )
+    assert len(linked) == 1
+    assert linked[0].pin_ids == ["pin_empty"]
+
+    # 4. Foundry v14 live push: URL control chars, non-finite timeout, and real read timeout -> DelveForgeError
+    dummy_rgb = np.full((64, 64, 3), 230, dtype=np.uint8)
+    for bad_url in ("http://127.0.0.1:30000\nX-Inject: 1", "http://127.0.0.1:30000 /bad", "http://"):
+        with pytest.raises(DelveForgeError):
+            push_to_foundry_v14(
+                FoundryPushConfig(base_url=bad_url, dry_run=True),
+                "Bad URL",
+                dummy_rgb,
+                [],
+                [],
+                [],
+                [],
+                GridInfo(),
+            )
+    for bad_timeout in (float("nan"), float("inf"), 0.0, -1.0):
+        with pytest.raises(DelveForgeError):
+            push_to_foundry_v14(
+                FoundryPushConfig(base_url="http://127.0.0.1:30000", timeout_s=bad_timeout, dry_run=True),
+                "Bad Timeout",
+                dummy_rgb,
+                [],
+                [],
+                [],
+                [],
+                GridInfo(),
+            )
+
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    port = srv.getsockname()[1]
+    srv.listen(1)
+    done_ev = threading.Event()
+
+    def _stall_server() -> None:
+        try:
+            conn, _ = srv.accept()
+            done_ev.wait(timeout=2.0)
+            conn.close()
+        except OSError:
+            pass
+        finally:
+            srv.close()
+
+    thread = threading.Thread(target=_stall_server, daemon=True)
+    thread.start()
+    try:
+        with pytest.raises(DelveForgeError, match="timed out"):
+            push_to_foundry_v14(
+                FoundryPushConfig(base_url=f"http://127.0.0.1:{port}", timeout_s=0.15),
+                "Timeout Test",
+                dummy_rgb,
+                [],
+                [],
+                [],
+                [],
+                GridInfo(),
+            )
+    finally:
+        done_ev.set()
+        thread.join(timeout=2.0)
