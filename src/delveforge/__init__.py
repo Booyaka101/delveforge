@@ -1,6 +1,6 @@
 """DelveForge: offline RPG adventure PDF to VTT and Obsidian workbench."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 from .foundry_live import FoundryPushConfig, FoundryPushResult
 from .models import (

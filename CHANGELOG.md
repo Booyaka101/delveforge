@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 - 2026-12-21
+
+- Added native PDF vector drawing extraction via PyMuPDF `page.get_drawings()` (`extract_pdf_vector_geometry`, `extract_pdf_map_labels`, `detect_vector_grid`, `trace_walls_from_vectors`), mapping PDF coordinates into map pixels with Liang-Barsky bounds clipping, grid hairline filtering, dark-blueprint detection, filled-bar centerline extraction, Bezier curve/door swing arc handling, endpoint snapping, and collinear merging.
+- Bypassed raster wall thresholding automatically when native vector walls are present (`wall_source = "pdf_vector"`), while preserving seamless raster fallback (`wall_source = "raster"`) for scanned PDFs and adding `--no-vector-walls` CLI opt-out.
+- Added planar room polygonization (`src/delveforge/topology.py`) via `shapely.ops.polygonize` with an exact pure-Python planar half-edge minimal-face fallback, exporting `topology.json` and Foundry v12-v14 Scene `regions`.
+- Added spatial prose feature extraction and room polygon linking (`extract_prose_features`, `link_room_topology`, `build_room_topology`) binding room pins, doorway adjacency, locked doors (with cardinal direction matching and Foundry `ds=2`), room light sources (Foundry `AmbientLight`), and traps directly to enclosing room polygons.
+- Added opt-in Foundry VTT v14 live push (`src/delveforge/foundry_live.py`, `FoundryPushConfig`, `FoundryPushResult`, `push_to_foundry_v14`) with injectable HTTP transport for deterministic offline testing, wired into `run_build`, CLI (`--foundry-url`, `--foundry-token`, `--foundry-world`, `--foundry-dry-run`), and FastAPI (`POST /api/foundry/push`).
+
 ## 1.0.0 - 2026-12-08
 
 - Initial release of DelveForge (`delveforge`) CLI and local FastAPI Canvas workbench.
