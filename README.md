@@ -112,6 +112,10 @@ Unzip `foundry_module.zip` into your Foundry `Data/modules/<module-id>/` directo
 - Foundry module packs ship as `packs/scenes.json` and `packs/journals.json` loaded by `scripts/delveforge-import.mjs` rather than pre-compiled binary LevelDB directories.
 - First-time neural runs download `PP-DocLayoutV4`, `PaddleOCR-VL-1.8`, `facebook/sam2.1-hiera-large`, and `big-lama.pt` from Hugging Face / GitHub releases (`--no-ai` works fully offline with zero weights).
 
+## Support
+
+If DelveForge saves your table prep time, consider [sponsoring development on GitHub Sponsors](https://github.com/sponsors/Booyaka101).
+
 ## Distribution
 
 The single best first distribution step is building the sdist and wheel with `python -m build` and uploading to PyPI (`twine upload dist/*`), paired with a GitHub Release attaching the wheel and portable zip bundle.
