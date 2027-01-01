@@ -472,7 +472,7 @@ def export_obsidian_vault(
         seen_stems.add(note_stem.lower())
         room_meta.append((room, note_stem))
         room_links.append(f"- [[Rooms/{note_stem}|{room.heading}]]")
-        meta_by_id.setdefault(room.room_id.upper(), (note_stem, room.heading))
+        meta_by_id.setdefault(room.room_id.strip().upper(), (note_stem, room.heading))
 
     polys_by_room: dict[str, list[RoomPolygon]] = {}
     for poly in room_polygons or []:

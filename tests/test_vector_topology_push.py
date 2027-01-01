@@ -848,6 +848,7 @@ def test_server_retrace_preserves_vectors_atomic_rollback_and_ui_routes(tmp_path
         Path(c["image_path"]).resolve().is_relative_to(work_dir.resolve())
         for c in up_body["candidates"]
     )
+    assert ".upload_stage_" not in json.dumps(up_body)
 
     # Snapshot workspace artifacts prior to broken upload
     watched_files = [

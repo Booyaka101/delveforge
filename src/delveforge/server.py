@@ -173,13 +173,14 @@ def create_app(
 
     def _rebase_state_paths(st: dict[str, Any], stage_dir: Path, target_dir: Path) -> None:
         stage_resolved = stage_dir.resolve()
+        target_resolved = target_dir.resolve()
 
         def _rebase(val: str) -> str:
             try:
                 rel = Path(val).resolve().relative_to(stage_resolved)
             except ValueError:
                 return val
-            return str(target_dir / rel)
+            return str(target_resolved / rel)
 
         for key in (
             "pdf_path",
@@ -192,6 +193,8 @@ def create_app(
         ):
             if isinstance(st.get(key), str):
                 st[key] = _rebase(st[key])
+        if isinstance(st.get("ingest"), dict) and isinstance(st["ingest"].get("pdf_path"), str):
+            st["ingest"]["pdf_path"] = _rebase(st["ingest"]["pdf_path"])
         for cand in st.get("candidates", []):
             if isinstance(cand, dict) and isinstance(cand.get("image_path"), str):
                 cand["image_path"] = _rebase(cand["image_path"])
