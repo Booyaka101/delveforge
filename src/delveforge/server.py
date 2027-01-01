@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 import threading
 import zipfile
 from pathlib import Path
@@ -20,11 +21,24 @@ from . import __version__
 from .foundry_live import FoundryPushConfig, TransportFn, push_to_foundry_v14
 from .map_scrub import build_stroke_mask, inpaint_map
 from .models import DelveForgeError, GridInfo, MapPin, Portal, RoomEntry, RoomPolygon, WallSegment
-from .pipeline import export_from_state, run_build
-from .topology import build_room_topology
+from .pipeline import export_from_state, resolve_vector_geometry, run_build
 from .wall_trace import trace_walls_and_portals
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
+_MANAGED_ARTIFACTS = (
+    "candidates",
+    "obsidian",
+    ".scrub_undo",
+    "dm_map.png",
+    "player_map.png",
+    "map.dd2vtt",
+    "foundry_module.zip",
+    "obsidian_vault.zip",
+    "pins.json",
+    "rooms.json",
+    "topology.json",
+    "project_state.json",
+)
 
 
 class ProcessRequest(BaseModel):
@@ -34,6 +48,7 @@ class ProcessRequest(BaseModel):
     hatch_suppression: bool = True
     grid_size: int | None = Field(default=None, ge=8, le=512)
     use_layout_deform: bool = False
+    use_vector_walls: bool | None = None
     use_ai: bool | None = None
     use_map_ocr: bool = False
     dilate_px: int = Field(default=4, ge=0, le=24)
@@ -44,6 +59,7 @@ class RetraceRequest(BaseModel):
     wall_min_thickness: int = Field(default=3, ge=1, le=20)
     hatch_suppression: bool = True
     grid_size: int | None = Field(default=None, ge=8, le=512)
+    use_vector_walls: bool | None = None
     erase_rects: list[list[int]] = Field(default_factory=list)
 
 
@@ -110,6 +126,7 @@ def create_app(
         "obsidian": "/api/download/obsidian",
         "player_map": "/api/download/player_map",
         "pins": "/api/download/pins",
+        "topology": "/api/download/topology",
     }
 
     def _with_urls(st: dict[str, Any]) -> dict[str, Any]:
@@ -154,13 +171,68 @@ def create_app(
             return JSONResponse({"has_project": False})
         return JSONResponse({"has_project": True, **_with_urls(st)})
 
-    def _reset_workspace_artifacts() -> None:
-        for stale_dir in ("candidates", "obsidian", ".scrub_undo"):
-            target = workspace / stale_dir
-            if target.exists():
-                shutil.rmtree(target, ignore_errors=True)
-        for stale_file in ("dm_map.png", "player_map.png", "map.dd2vtt", "foundry_module.zip", "obsidian_vault.zip"):
-            (workspace / stale_file).unlink(missing_ok=True)
+    def _rebase_state_paths(st: dict[str, Any], stage_dir: Path, target_dir: Path) -> None:
+        stage_resolved = stage_dir.resolve()
+        target_resolved = target_dir.resolve()
+
+        def _rebase(val: str) -> str:
+            try:
+                rel = Path(val).resolve().relative_to(stage_resolved)
+            except ValueError:
+                return val
+            return str(target_resolved / rel)
+
+        for key in (
+            "pdf_path",
+            "dm_map",
+            "player_map",
+            "map_dd2vtt",
+            "foundry_module",
+            "obsidian_vault",
+            "topology_json",
+        ):
+            if isinstance(st.get(key), str):
+                st[key] = _rebase(st[key])
+        if isinstance(st.get("ingest"), dict) and isinstance(st["ingest"].get("pdf_path"), str):
+            st["ingest"]["pdf_path"] = _rebase(st["ingest"]["pdf_path"])
+        for cand in st.get("candidates", []):
+            if isinstance(cand, dict) and isinstance(cand.get("image_path"), str):
+                cand["image_path"] = _rebase(cand["image_path"])
+
+    def _swap_staged_workspace(stage_dir: Path, pdf_name: str, st: dict[str, Any]) -> None:
+        backup_dir = Path(tempfile.mkdtemp(prefix=".upload_backup_", dir=workspace))
+        moved_to_backup: list[str] = []
+        moved_to_workspace: list[str] = []
+        names_to_swap = list(_MANAGED_ARTIFACTS)
+        if pdf_name not in names_to_swap:
+            names_to_swap.append(pdf_name)
+        try:
+            for name in names_to_swap:
+                cur = workspace / name
+                if cur.exists():
+                    shutil.move(str(cur), str(backup_dir / name))
+                    moved_to_backup.append(name)
+            for name in names_to_swap:
+                staged = stage_dir / name
+                if staged.exists():
+                    shutil.move(str(staged), str(workspace / name))
+                    moved_to_workspace.append(name)
+            _rebase_state_paths(st, stage_dir, workspace)
+            state_file.write_text(json.dumps(st, indent=2), encoding="utf-8")
+        except Exception:
+            for name in moved_to_workspace:
+                dest = workspace / name
+                if dest.is_dir():
+                    shutil.rmtree(dest, ignore_errors=True)
+                else:
+                    dest.unlink(missing_ok=True)
+            for name in moved_to_backup:
+                bak = backup_dir / name
+                if bak.exists():
+                    shutil.move(str(bak), str(workspace / name))
+            raise
+        finally:
+            shutil.rmtree(backup_dir, ignore_errors=True)
 
     @app.post("/api/upload")
     async def upload_pdf(file: Annotated[UploadFile, File(...)]) -> JSONResponse:
@@ -175,12 +247,16 @@ def create_app(
 
         def _process_upload() -> dict[str, Any]:
             with work_lock:
-                _reset_workspace_artifacts()
-                pdf_dest = workspace / filename
-                pdf_dest.write_bytes(data)
-                st = run_build(pdf_dest, workspace, use_ai=bool(runtime["use_ai"]))
-                runtime["state"] = st
-                return st
+                stage_dir = Path(tempfile.mkdtemp(prefix=".upload_stage_", dir=workspace))
+                try:
+                    staged_pdf = stage_dir / filename
+                    staged_pdf.write_bytes(data)
+                    st = run_build(staged_pdf, stage_dir, use_ai=bool(runtime["use_ai"]))
+                    _swap_staged_workspace(stage_dir, filename, st)
+                    runtime["state"] = st
+                    return st
+                finally:
+                    shutil.rmtree(stage_dir, ignore_errors=True)
 
         try:
             st = await anyio.to_thread.run_sync(_process_upload)
@@ -202,9 +278,11 @@ def create_app(
                 if len(r) == 4
             ]
             effective_ai = bool(runtime["use_ai"]) if req.use_ai is None else req.use_ai
-            undo_dir = workspace / ".scrub_undo"
-            if undo_dir.exists():
-                shutil.rmtree(undo_dir, ignore_errors=True)
+            effective_vector_walls = (
+                bool(st.get("params", {}).get("use_vector_walls", True))
+                if req.use_vector_walls is None
+                else req.use_vector_walls
+            )
             try:
                 new_st = run_build(
                     pdf_path,
@@ -215,6 +293,7 @@ def create_app(
                     wall_min_thickness=req.wall_min_thickness,
                     hatch_suppression=req.hatch_suppression,
                     use_layout_deform=req.use_layout_deform,
+                    use_vector_walls=effective_vector_walls,
                     use_ai=effective_ai,
                     use_map_ocr=req.use_map_ocr,
                     dilate_px=req.dilate_px,
@@ -222,6 +301,9 @@ def create_app(
                 )
             except DelveForgeError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
+            undo_dir = workspace / ".scrub_undo"
+            if undo_dir.exists():
+                shutil.rmtree(undo_dir, ignore_errors=True)
             new_st["scrub_undo_depth"] = 0
             runtime["state"] = new_st
             return JSONResponse({"has_project": True, **_with_urls(new_st)})
@@ -237,6 +319,36 @@ def create_app(
             player_rgb = np.asarray(Image.open(player_path).convert("RGB"), dtype=np.uint8)
             pins = [MapPin.from_dict(p) for p in st.get("pins", [])]
             erase_tuples = [(int(r[0]), int(r[1]), int(r[2]), int(r[3])) for r in req.erase_rects if len(r) == 4]
+            effective_vector_walls = (
+                bool(st.get("params", {}).get("use_vector_walls", True))
+                if req.use_vector_walls is None
+                else req.use_vector_walls
+            )
+            selected_id = st.get("selected_candidate")
+            cand = next(
+                (c for c in st.get("candidates", []) if isinstance(c, dict) and c.get("candidate_id") == selected_id),
+                None,
+            )
+            page_index = int(cand["page_index"]) if cand and cand.get("page_index") is not None else None
+            raw_bbox = cand.get("bbox_pdf") if cand else None
+            bbox_pdf = (
+                (float(raw_bbox[0]), float(raw_bbox[1]), float(raw_bbox[2]), float(raw_bbox[3]))
+                if isinstance(raw_bbox, (list, tuple)) and len(raw_bbox) == 4
+                else None
+            )
+            try:
+                vector_geom, wall_source = resolve_vector_geometry(
+                    st.get("pdf_path"),
+                    page_index,
+                    int(player_rgb.shape[1]),
+                    int(player_rgb.shape[0]),
+                    bbox_pdf=bbox_pdf,
+                    min_wall_thickness=req.wall_min_thickness,
+                    use_vector_walls=effective_vector_walls,
+                )
+            except DelveForgeError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
             walls, portals, grid_info, _ = trace_walls_and_portals(
                 player_rgb,
                 pins=pins,
@@ -245,28 +357,19 @@ def create_app(
                 wall_min_thickness=req.wall_min_thickness,
                 hatch_suppression=req.hatch_suppression,
                 erase_rects=erase_tuples,
+                vector_geometry=vector_geom,
             )
             st["walls"] = [w.to_dict() for w in walls]
             st["portals"] = [p.to_dict() for p in portals]
             st["grid"] = grid_info.to_dict()
-            rooms = [RoomEntry.from_dict(r) for r in st.get("rooms", [])]
-            room_polygons = build_room_topology(
-                walls,
-                portals,
-                rooms,
-                pins,
-                pixels_per_grid=grid_info.pixels_per_grid,
-                map_size=(int(player_rgb.shape[1]), int(player_rgb.shape[0])),
-            )
-            st["room_polygons"] = [rp.to_dict() for rp in room_polygons]
-            st["portals"] = [p.to_dict() for p in portals]
-            st["wall_source"] = "raster"
+            st["wall_source"] = wall_source
             st["params"] = {
                 **st.get("params", {}),
                 "wall_threshold": req.wall_threshold,
                 "wall_min_thickness": req.wall_min_thickness,
                 "hatch_suppression": req.hatch_suppression,
                 "pixels_per_grid": grid_info.pixels_per_grid,
+                "use_vector_walls": effective_vector_walls,
                 "erase_rects": req.erase_rects,
             }
             export_from_state(workspace, st)
@@ -357,6 +460,9 @@ def create_app(
                     "status": "exported",
                     "files": paths,
                     "downloads": dict(_download_urls),
+                    "room_polygons": st.get("room_polygons", []),
+                    "portals": st.get("portals", []),
+                    "wall_source": st.get("wall_source", "raster"),
                 }
             )
 
@@ -436,6 +542,7 @@ def create_app(
             "foundry": ("foundry_module.zip", "application/zip"),
             "player_map": ("player_map.png", "image/png"),
             "pins": ("pins.json", "application/json"),
+            "topology": ("topology.json", "application/json"),
         }
         if artifact not in mapping:
             raise HTTPException(status_code=404, detail="Unknown export artifact.")

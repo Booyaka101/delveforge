@@ -9,7 +9,7 @@
 <p align="center">
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-1-dark.svg" /><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-1-light.svg" /><img alt="Quick Start" src=".github/assets/btn-1-light.svg" height="34" /></picture></a>&nbsp;&nbsp;
   <a href="#workbench"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-2-dark.svg" /><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-2-light.svg" /><img alt="Workbench" src=".github/assets/btn-2-light.svg" height="34" /></picture></a>&nbsp;&nbsp;
-  <a href="https://github.com/Booyaka101/delveforge/releases/tag/v1.1.0"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-3-dark.svg" /><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-3-light.svg" /><img alt="Release v1.1.0" src=".github/assets/btn-3-light.svg" height="34" /></picture></a>
+  <a href="https://github.com/Booyaka101/delveforge/releases/tag/v1.2.0"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-3-dark.svg" /><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-3-light.svg" /><img alt="Release v1.2.0" src=".github/assets/btn-3-light.svg" height="34" /></picture></a>
 </p>
 
 <p align="center">
@@ -29,9 +29,9 @@ DelveForge (`delveforge`) is an offline Windows 11 + CUDA desktop workbench and 
 | Artifact | What It Produces |
 | :--- | :--- |
 | `player_map.png` | Spoiler-free battlemap with room numbers, secret (`S`), and trap (`T`) labels scrubbed cleanly off the floor texture. |
-| `map.dd2vtt` | Universal VTT file with detected grid spacing (`pixels_per_grid`), vectorized `line_of_sight` walls (native PDF vector drawings when present, raster fallback), and doorway `portals`. |
+| `map.dd2vtt` | Universal VTT file with detected grid spacing (`pixels_per_grid`), vectorized `line_of_sight` walls (native PDF vector drawings when present, raster fallback), doorway `portals`, and dynamic `lights` converted from extracted room light sources. |
 | `foundry_module.zip` | Foundry VTT v11-v14 module bundling `module.json`, `packs/scenes.json`, `packs/journals.json`, linked `Note` pins (`entryId` -> `JournalEntry`), planar room `Region` polygons, spatially linked `AmbientLight` sources, locked doors (`ds=2`), `scripts/delveforge-import.mjs`, and opt-in Foundry v14 live push. |
-| `obsidian/` | Markdown vault with room notes, `> [!quote] Read Aloud` callouts, statblock tables, and `[[wikilinks]]`. |
+| `obsidian/` | Markdown vault with room notes, `> [!quote] Read Aloud` callouts, statblock tables, adjacent-room `[[wikilinks]]`, lighting, locked entry DCs, and `> [!warning] Trap` callouts. |
 
 Existing Foundry PDF tools like Bindery require Foundry v14+ and stop at extracting raw images and tokens, leaving GMs to paint out room numbers, trace walls, place doors, and copy-paste room keys. Existing CV wall tracers like Auto-Wall assume an already clean map and frequently emit false walls along battlemap grid lines. DelveForge runs the full PDF-to-tabletop pipeline locally on your own files.
 
@@ -135,8 +135,9 @@ Inside the browser workbench at `http://127.0.0.1:8765`:
 - Drag the orange `DM Map` / `Player` split divider to inspect scrubbed map labels pixel-for-pixel.
 - Switch to `Select / Drag` to reposition any pin or wall/door endpoint (`Snap 1/2 Grid` snaps walls to grid lines) or edit pin labels, kinds (`room`/`secret`/`trap`), room links, and secret door toggles in the Inspector.
 - Use `Scrub Brush` + `Brush px` (with `Undo Scrub`) to paint over any missed label on `player_map.png` and inpaint via Big-LaMa or Telea without resetting zoom.
-- Use `Add Pin`, `Draw Wall`, `Draw Door`, or `Eraser` (to mask unwanted border hatching) and hit `Re-Trace Walls` or `Save & Export`.
-- Download `player_map.png`, `map.dd2vtt`, `foundry_module.zip`, `obsidian_vault.zip`, or `pins.json` directly from the sidebar.
+- Use `Add Pin`, `Draw Wall`, `Draw Door`, or `Eraser` (to mask unwanted border hatching), toggle `Vector Walls` and `Regions & Lights` overlays, and hit `Re-Trace Walls` or `Save & Export` (recomputes `topology.json`, `.dd2vtt` lights, Foundry regions, and Obsidian links).
+- Open `Foundry v14 Push` in the sidebar to validate (`Dry Run`) or push journals, walls, lights, and regions directly to `POST /api/foundry/push`.
+- Download `player_map.png`, `map.dd2vtt`, `foundry_module.zip`, `obsidian_vault.zip`, `pins.json`, or `topology.json` directly from the sidebar.
 
 | Shortcut | Action |
 | :--- | :--- |

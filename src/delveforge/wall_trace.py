@@ -9,7 +9,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from .models import GridInfo, MapPin, Portal, VectorGeometry, WallSegment
+from .models import GridInfo, MapPin, Portal, RoomPolygon, VectorGeometry, WallSegment
 
 
 def _fundamental_period(profile: np.ndarray, min_p: int = 16, max_p: int = 200) -> tuple[int, float, float, float]:
@@ -1005,6 +1005,7 @@ def build_dd2vtt_payload(
     walls: list[WallSegment],
     portals: list[Portal],
     grid_info: GridInfo,
+    room_polygons: list[RoomPolygon] | None = None,
 ) -> dict[str, Any]:
     """Assemble Universal VTT (.dd2vtt) JSON matching ThreeHats/auto-wall schema."""
     h, w = image_rgb.shape[:2]
@@ -1038,6 +1039,22 @@ def build_dd2vtt_payload(
             }
         )
 
+    uvtt_lights: list[dict[str, Any]] = []
+    for poly in room_polygons or []:
+        for lt in poly.lights:
+            if not (math.isfinite(lt.x) and math.isfinite(lt.y)):
+                continue
+            raw_color = lt.color.strip().lstrip("#").lower() if lt.color else ""
+            uvtt_lights.append(
+                {
+                    "position": {"x": round(lt.x / ppg, 4), "y": round(lt.y / ppg, 4)},
+                    "range": round(max(lt.dim, lt.bright, 1.0) / 5.0, 4),
+                    "intensity": 0.8 if lt.bright > 0 else 0.5,
+                    "color": raw_color or "ffaa33",
+                    "shadows": True,
+                }
+            )
+
     bgr = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
     ok, buf = cv2.imencode(".png", bgr)
     img_b64 = base64.b64encode(buf.tobytes()).decode("ascii") if ok else ""
@@ -1062,6 +1079,6 @@ def build_dd2vtt_payload(
             "baked_lighting": False,
             "ambient_light": "ffffffff",
         },
-        "lights": [],
+        "lights": uvtt_lights,
         "image": img_b64,
     }
