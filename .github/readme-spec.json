@@ -2,7 +2,7 @@
   "title": "DelveForge",
   "repo_slug": "delveforge",
   "category": "TTRPG / PDF WORKBENCH",
-  "meta_right": "v1.1.0 · PY 3.12 · MIT",
+  "meta_right": "v1.2.0 · PY 3.12 · MIT",
   "tagline": "Offline dungeon PDF to spoiler-free player map, UVTT walls, Foundry VTT module, and Obsidian vault.",
   "schematic": "web",
   "status": "ok",
@@ -15,7 +15,7 @@
   "buttons": [
     {"label": "QUICK START", "primary": true},
     {"label": "WORKBENCH"},
-    {"label": "RELEASE v1.1.0"}
+    {"label": "RELEASE v1.2.0"}
   ],
   "pipeline": [
     {

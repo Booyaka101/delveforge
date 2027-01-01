@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 - 2027-01-01
+
+- Populated Universal VTT (`.dd2vtt`) `lights` array in `build_dd2vtt_payload()` and `export_dd2vtt()` from extracted `RoomLight` sources (grid-unit positions, range converted at 5 ft per square, hex color without `#`, shadows enabled, non-finite coordinates skipped, optional `room_polygons=None` default preserved).
+- Enriched `export_obsidian_vault()` with optional `room_polygons` rendering `## Adjacent Rooms` (`[[Rooms/<stem>|<heading>]]` wikilinks), `## Lighting`, `## Locked Entry`, and `## Traps` (`> [!warning] Trap` callouts), computing note stems before linking so deduplicated room filenames cross-link accurately.
+- Fixed `export_from_state()` to always recompute `room_polygons` from edited walls, portals, rooms, and pins, rewrite `topology.json`, persist updated `state["room_polygons"]` and `state["portals"]`, and pass fresh topology into `.dd2vtt`, Foundry, and Obsidian exports.
+- Fixed `POST /api/retrace` vector wall loss by extracting a shared `resolve_vector_geometry()` helper and adding optional `use_vector_walls` to `ProcessRequest` and `RetraceRequest` (defaulting to the project's stored preference), and registered `GET /api/download/topology`.
+- Fixed failed PDF uploads leaving half-wiped workspaces by staging `POST /api/upload` into a temporary subdirectory, rebasing state paths (including `ingest.pdf_path`), swapping managed artifacts with backup rollback, and releasing corrupt PyMuPDF handles immediately in `open_pdf()` via `raise ... from None`.
+- Wired v1.1.0/v1.2.0 controls into the browser workbench (`static/index.html`): `wall_source` and region/light counts in `#projectMeta`, `Vector Walls` toggle, `Regions & Lights` canvas overlay (room-clipped light glows via `Path2D`, trap diamonds), `topology.json` download link, export save-status guard, and collapsible `Foundry v14 Push` form (`dry_run` checked by default) wired to `POST /api/foundry/push`.
+
 ## 1.1.0 - 2026-12-21
 
 - Added native PDF vector drawing extraction via PyMuPDF `page.get_drawings()` (`extract_pdf_vector_geometry`, `extract_pdf_map_labels`, `detect_vector_grid`, `trace_walls_from_vectors`), mapping PDF coordinates into map pixels with Liang-Barsky bounds clipping, grid hairline filtering, dark-blueprint detection, filled-bar centerline extraction, Bezier curve/door swing arc handling, endpoint snapping, and collinear merging.

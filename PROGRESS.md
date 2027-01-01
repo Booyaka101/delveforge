@@ -2,7 +2,7 @@
 
 ## Current State
 
-- Version: `1.0.0` (complete v1 implementation).
+- Version: `1.2.0`.
 - Verified working:
   - Python 3.12 editable install and clean wheel/sdist build.
   - Real RTX 4090 GPU end-to-end run on a 4-page scanned dungeon PDF (`PaddleOCR-VL-1.8`, `PP-DocLayoutV4` with `use_layout_deform=True`, `Sam2.1-hiera-large`, and `Big-LaMa` coexisting in one process via `nvidia-cudnn-cu12==9.10.2.21`).
@@ -30,6 +30,12 @@
 8. Third review-loop hardening pass:
    - `server.py` & `pipeline.py`: added workspace `threading.Lock` + non-blocking async `anyio.to_thread.run_sync` upload handling, strict `PUT /api/state` validation via `.from_dict`, `Cache-Control: no-store` on downloadable exports, `.scrub_undo` cleanup across candidate reprocessing, and explicit CLI/API parameter bounds checks.
    - `exporters.py`, `room_parser.py`, & `static/index.html`: deduplicated colliding Obsidian room note stems, filtered boilerplate generator PDF titles (`Microsoft Word`, `Homebrewery`, etc.), synced `Ctrl+Z` `undo()` with `hydrateControls()` + `updateInspector()`, locked `#candidateSelect` during busy requests, and added a live `Filter...` room search bar.
+9. v1.1.0: added native PDF vector wall extraction, planar room polygonization, prose lights/locks/traps linking, and opt-in Foundry v14 live push.
+10. v1.2.0 parity and workbench hardening pass:
+    - `wall_trace.py` and `exporters.py`: exported extracted `RoomLight` sources into Universal VTT `.dd2vtt` `lights` (grid-unit positions, 5 ft/sq range) and enriched Obsidian room notes with adjacent-room `[[Rooms/<stem>|<heading>]]` wikilinks, lighting, locked entry DCs, and `> [!warning] Trap` callouts.
+    - `pipeline.py` and `server.py`: fixed `export_from_state()` to always recompute room topology and rewrite `topology.json` plus `state["portals"]`, extracted shared `resolve_vector_geometry()` so `POST /api/retrace` preserves `wall_source="pdf_vector"` (with `use_vector_walls` opt-out), registered `GET /api/download/topology`, and staged `POST /api/upload` into a temp directory with backup rollback and path rebasing (including `ingest.pdf_path`).
+    - `pdf_ingest.py`: dropped the chained PyMuPDF traceback reference in `open_pdf()` so Windows releases corrupt PDF file handles immediately before stage cleanup.
+    - `static/index.html`: added `wall_source` and region/light counts in `#projectMeta`, `Vector Walls` toggle, `Regions & Lights` canvas overlay with `Path2D`-clipped light glows, `topology.json` download link, save-before-export guard, and collapsible `Foundry v14 Push` form (`dry_run` on by default).
 
 ### What Did We Miss (Brief vs Build Line-by-Line)
 - Single-PDF dungeon/location scope, `pyproject.toml`, `cli.py`, `pdf_ingest.py`, `room_parser.py`, `map_scrub.py`, `wall_trace.py`, `exporters.py`, `server.py`, `static/index.html`, `tests/test_pipeline.py`: all implemented and verified.
