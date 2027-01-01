@@ -31,10 +31,14 @@ def open_pdf(pdf_path: str | Path) -> fitz.Document:
     if path.stat().st_size == 0:
         raise DelveForgeError(f"PDF file is empty (0 bytes): {path}")
 
+    err_msg: str | None = None
     try:
         doc = fitz.open(str(path))
     except Exception as exc:
-        raise DelveForgeError(f"Unable to open PDF '{path.name}': {exc}") from exc
+        err_msg = str(exc)
+    if err_msg is not None:
+        # Drop the PyMuPDF traceback frame so Windows releases corrupt PDF handles immediately.
+        raise DelveForgeError(f"Unable to open PDF '{path.name}': {err_msg}") from None
 
     if doc.needs_pass:
         doc.close()

@@ -18,11 +18,22 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from delveforge.cli import main as cli_main
-from delveforge.exporters import build_foundry_data
+from delveforge.exporters import build_foundry_data, export_dd2vtt, export_obsidian_vault
 from delveforge.foundry_live import FoundryPushConfig, push_to_foundry_v14
-from delveforge.models import DelveForgeError, GridInfo, MapPin, Portal, RoomEntry, WallSegment
+from delveforge.models import (
+    AdventureData,
+    DelveForgeError,
+    GridInfo,
+    MapPin,
+    Portal,
+    RoomEntry,
+    RoomLight,
+    RoomPolygon,
+    RoomTrap,
+    WallSegment,
+)
 from delveforge.pdf_ingest import extract_pdf_vector_geometry
-from delveforge.pipeline import run_build
+from delveforge.pipeline import export_from_state, run_build
 from delveforge.server import create_app
 from delveforge.topology import (
     _point_in_polygon,
@@ -30,7 +41,7 @@ from delveforge.topology import (
     extract_prose_features,
     polygonize_walls,
 )
-from delveforge.wall_trace import detect_vector_grid, trace_walls_and_portals
+from delveforge.wall_trace import build_dd2vtt_payload, detect_vector_grid, trace_walls_and_portals
 
 
 def build_vector_dungeon_pdf(out_pdf: Path, *, dark_blueprint: bool = False) -> Path:
@@ -628,3 +639,299 @@ def test_edge_cases_zero_drawings_degenerate_polylines_and_foundry_timeout(tmp_p
     finally:
         done_ev.set()
         thread.join(timeout=2.0)
+
+
+def test_uvtt_lights_and_obsidian_topology_export(tmp_path: Path) -> None:
+    """Verify UVTT .dd2vtt lights conversion and Obsidian adjacent wikilinks, locks, lights, and traps."""
+    img = np.full((640, 640, 3), 230, dtype=np.uint8)
+    grid = GridInfo(pixels_per_grid=64)
+
+    # Backwards compatible default (room_polygons=None) keeps lights empty
+    empty_uvtt = build_dd2vtt_payload(img, [], [], grid)
+    assert empty_uvtt["lights"] == []
+
+    poly_1 = RoomPolygon(
+        polygon_id="poly_1",
+        vertices=[(64, 64), (320, 64), (320, 320), (64, 320)],
+        area_px=65536.0,
+        centroid=(192.0, 192.0),
+        bbox=(64, 64, 320, 320),
+        room_id="1",
+        adjacent_room_ids=["2"],
+        lights=[
+            RoomLight(
+                light_id="light_1",
+                room_id="1",
+                x=192.0,
+                y=128.0,
+                bright=20.0,
+                dim=40.0,
+                color="#FFAD5C",
+                animation_type="torch",
+                source_text="Wall torches cast warm light",
+            ),
+            RoomLight(
+                light_id="light_2",
+                room_id="1",
+                x=128.0,
+                y=192.0,
+                bright=0.0,
+                dim=0.0,
+                color="",
+                animation_type="pulse",
+                source_text="Dim rune",
+            ),
+            RoomLight(
+                light_id="light_nan",
+                room_id="1",
+                x=float("nan"),
+                y=100.0,
+                bright=10.0,
+                dim=20.0,
+            ),
+        ],
+    )
+    poly_2 = RoomPolygon(
+        polygon_id="poly_2",
+        vertices=[(320, 64), (576, 64), (576, 320), (320, 320)],
+        area_px=65536.0,
+        centroid=(448.0, 192.0),
+        bbox=(320, 64, 576, 320),
+        room_id="2",
+        adjacent_room_ids=["1", "poly_99"],
+        locked=True,
+        lock_dc=15,
+        traps=[
+            RoomTrap(
+                trap_id="trap_1",
+                room_id="2",
+                x=448.0,
+                y=192.0,
+                name="poison needle trap",
+                dc=14,
+                damage="1d10 poison damage",
+                description="Needle springs from the lock cylinder.",
+            )
+        ],
+    )
+
+    uvtt_file = export_dd2vtt(tmp_path / "lit.dd2vtt", img, [], [], grid, room_polygons=[poly_1, poly_2])
+    uvtt = json.loads(uvtt_file.read_text(encoding="utf-8"))
+    assert len(uvtt["lights"]) == 2
+    assert uvtt["lights"][0] == {
+        "position": {"x": 3.0, "y": 2.0},
+        "range": 8.0,
+        "intensity": 0.8,
+        "color": "ffad5c",
+        "shadows": True,
+    }
+    assert uvtt["lights"][1] == {
+        "position": {"x": 2.0, "y": 3.0},
+        "range": 0.2,
+        "intensity": 0.5,
+        "color": "ffaa33",
+        "shadows": True,
+    }
+
+    adv = AdventureData(
+        title="Torchlit Keep",
+        rooms=[
+            RoomEntry(room_id="1", heading="1. Torchlit Entry", title="Torchlit Entry"),
+            RoomEntry(room_id="2", heading="2. Vault", title="Vault"),
+        ],
+    )
+    obs_dir = export_obsidian_vault(
+        tmp_path / "obs",
+        adv.title,
+        img,
+        img,
+        adv,
+        [],
+        room_polygons=[poly_1, poly_2],
+    )
+    r1_md = (obs_dir / "Rooms" / "1 - Torchlit Entry.md").read_text(encoding="utf-8")
+    r2_md = (obs_dir / "Rooms" / "2 - Vault.md").read_text(encoding="utf-8")
+    assert "## Adjacent Rooms" in r1_md
+    assert "[[Rooms/2 - Vault|2. Vault]]" in r1_md
+    assert "## Lighting" in r1_md
+    assert "Wall torches cast warm light (20 ft bright / 40 ft dim)" in r1_md
+    assert "## Adjacent Rooms" in r2_md
+    assert "[[Rooms/1 - Torchlit Entry|1. Torchlit Entry]]" in r2_md
+    assert "poly_99" not in r2_md
+    assert "## Locked Entry" in r2_md
+    assert "Locked door (DC 15)" in r2_md
+    assert "> [!warning] Trap: poison needle trap" in r2_md
+    assert "DC 14 · 1d10 poison damage" in r2_md
+    assert "Needle springs from the lock cylinder." in r2_md
+
+
+def test_vector_worked_example_uvtt_obsidian_and_export_refresh(tmp_path: Path) -> None:
+    """Verify full vector PDF exports UVTT lights, Obsidian topology, and refreshes stale state on export_from_state."""
+    pdf_path = build_vector_dungeon_pdf(tmp_path / "worked_vector.pdf")
+    out_dir = tmp_path / "worked_out"
+
+    state = run_build(pdf_path, out_dir, use_ai=False)
+    assert state["wall_source"] == "pdf_vector"
+
+    dd2 = json.loads((out_dir / "map.dd2vtt").read_text(encoding="utf-8"))
+    assert len(dd2["lights"]) >= 2
+    ppg = dd2["resolution"]["pixels_per_grid"]
+    assert all(
+        0.0 <= lt["position"]["x"] <= state["width"] / ppg
+        and 0.0 <= lt["position"]["y"] <= state["height"] / ppg
+        and lt["range"] > 0
+        and lt["shadows"] is True
+        and not lt["color"].startswith("#")
+        for lt in dd2["lights"]
+    )
+
+    r1_md = (out_dir / "obsidian" / "Rooms" / "1 - Torchlit Nave.md").read_text(encoding="utf-8")
+    r2_md = (out_dir / "obsidian" / "Rooms" / "2 - Guarded Reliquary.md").read_text(encoding="utf-8")
+    assert "[[Rooms/2 - Guarded Reliquary|2. Guarded Reliquary]]" in r1_md
+    assert "## Lighting" in r1_md
+    assert "Locked door (DC 15)" in r1_md
+    assert "> [!warning] Trap" in r2_md
+
+    # Simulate stale pre-edit state['room_polygons'] + deleted room wall edit before Save & Export
+    orig_poly_count = len(state["room_polygons"])
+    assert orig_poly_count == 3
+    state["room_polygons"] = []
+    # Remove the horizontal divider walls in right half (y ~ 500) so rooms 2 & 3 merge into 2 total polygons
+    state["walls"] = [w for w in state["walls"] if not (abs(w["y0"] - 500.0) <= 6.0 and abs(w["y1"] - 500.0) <= 6.0)]
+    state["portals"] = [p for p in state["portals"] if not (abs(p["y0"] - 500.0) <= 10.0 and abs(p["y1"] - 500.0) <= 10.0)]
+
+    paths = export_from_state(out_dir, state)
+    assert "topology_json" in paths
+    refreshed_topo = json.loads((out_dir / "topology.json").read_text(encoding="utf-8"))
+    assert len(refreshed_topo) == 2
+    assert len(state["room_polygons"]) == 2
+    persisted = json.loads((out_dir / "project_state.json").read_text(encoding="utf-8"))
+    assert len(persisted["room_polygons"]) == 2
+    assert persisted["topology_json"] == str(out_dir / "topology.json")
+
+
+def test_server_retrace_preserves_vectors_atomic_rollback_and_ui_routes(tmp_path: Path) -> None:
+    """Verify retrace preserves vector walls, bad upload rolls back atomically, and UI/Foundry dry-run work."""
+    pdf_vec = build_vector_dungeon_pdf(tmp_path / "vec_srv.pdf")
+    work_dir = tmp_path / "srv_v12"
+    transport_hits: list[str] = []
+
+    def dry_guard_transport(m: str, u: str, h: dict[str, str], b: bytes, t: float) -> tuple[int, bytes]:
+        transport_hits.append(f"{m} {u}")
+        return 200, b"{}"
+
+    app = create_app(work_dir, use_ai=False, foundry_transport=dry_guard_transport)
+    client = TestClient(app)
+
+    # Workbench HTML exposes all v1.2.0 controls
+    html = client.get("/").text
+    for token in (
+        'id="vectorCheck"',
+        'id="showRegions"',
+        '/api/download/topology',
+        'id="foundryPushForm"',
+        'id="foundryBaseUrl"',
+        'id="foundryApiKey"',
+        'id="foundryWorldId"',
+        'id="foundryDryRun"',
+    ):
+        assert token in html
+
+    # Upload vector PDF
+    up = client.post("/api/upload", files={"file": ("vec_srv.pdf", pdf_vec.read_bytes(), "application/pdf")})
+    assert up.status_code == 200
+    up_body = up.json()
+    assert up_body["wall_source"] == "pdf_vector"
+    assert up_body["downloads"]["topology"] == "/api/download/topology"
+    assert Path(up_body["pdf_path"]).parent.resolve() == work_dir.resolve()
+    assert all(
+        Path(c["image_path"]).resolve().is_relative_to(work_dir.resolve())
+        for c in up_body["candidates"]
+    )
+
+    # Snapshot workspace artifacts prior to broken upload
+    watched_files = [
+        work_dir / "player_map.png",
+        work_dir / "dm_map.png",
+        work_dir / "project_state.json",
+        work_dir / "pins.json",
+        work_dir / "rooms.json",
+        work_dir / "topology.json",
+        work_dir / "map.dd2vtt",
+        work_dir / "foundry_module.zip",
+        work_dir / "obsidian" / "00 - Overview.md",
+    ]
+    snapshots = {p: p.read_bytes() for p in watched_files}
+    prev_state = client.get("/api/state").json()
+
+    # Corrupt PDF upload returns 400 and leaves prior workspace + memory intact
+    bad_up = client.post(
+        "/api/upload",
+        files={"file": ("corrupt.pdf", b"%PDF-broken-not-valid", "application/pdf")},
+    )
+    assert bad_up.status_code == 400
+    for p, expected_bytes in snapshots.items():
+        assert p.exists() and p.read_bytes() == expected_bytes, f"Artifact altered by failed upload: {p}"
+    assert not list(work_dir.glob(".upload_stage_*"))
+    assert not list(work_dir.glob(".upload_backup_*"))
+    assert client.get("/api/state").json()["title"] == prev_state["title"]
+
+    # Re-Trace without explicit use_vector_walls preserves pdf_vector
+    rt_default = client.post("/api/retrace", json={"wall_threshold": 95, "wall_min_thickness": 3})
+    assert rt_default.status_code == 200
+    assert rt_default.json()["wall_source"] == "pdf_vector"
+
+    # Re-Trace with use_vector_walls=False switches to raster and remembers preference
+    rt_raster = client.post(
+        "/api/retrace",
+        json={"wall_threshold": 95, "wall_min_thickness": 3, "use_vector_walls": False},
+    )
+    assert rt_raster.status_code == 200
+    assert rt_raster.json()["wall_source"] == "raster"
+    assert rt_raster.json()["params"]["use_vector_walls"] is False
+
+    rt_inherit = client.post("/api/retrace", json={"wall_threshold": 95, "wall_min_thickness": 3})
+    assert rt_inherit.status_code == 200
+    assert rt_inherit.json()["wall_source"] == "raster"
+
+    # Re-Trace with use_vector_walls=True restores pdf_vector
+    rt_vec_again = client.post(
+        "/api/retrace",
+        json={"wall_threshold": 95, "wall_min_thickness": 3, "use_vector_walls": True},
+    )
+    assert rt_vec_again.status_code == 200
+    assert rt_vec_again.json()["wall_source"] == "pdf_vector"
+
+    # /api/process respects use_vector_walls flag
+    proc_raster = client.post("/api/process", json={"wall_threshold": 95, "use_vector_walls": False})
+    assert proc_raster.status_code == 200
+    assert proc_raster.json()["wall_source"] == "raster"
+    proc_vec = client.post("/api/process", json={"wall_threshold": 95, "use_vector_walls": True})
+    assert proc_vec.status_code == 200
+    assert proc_vec.json()["wall_source"] == "pdf_vector"
+
+    # /api/download/topology serves fresh JSON with no-store
+    topo_dl = client.get("/api/download/topology")
+    assert topo_dl.status_code == 200
+    assert topo_dl.headers.get("cache-control") == "no-store"
+    assert len(topo_dl.json()) == 3
+
+    # /api/foundry/push dry-run validates payload with zero HTTP transport calls
+    dry_res = client.post(
+        "/api/foundry/push",
+        json={"base_url": "http://127.0.0.1:30000", "dry_run": True},
+    )
+    assert dry_res.status_code == 200
+    dry_body = dry_res.json()
+    assert dry_body["ok"] is True
+    assert dry_body["dry_run"] is True
+    assert dry_body["regions_pushed"] == 3
+    assert dry_body["lights_pushed"] >= 2
+    assert not transport_hits
+
+    # Also confirm /api/export returns refreshed room_polygons/portals
+    exp_res = client.post("/api/export")
+    assert exp_res.status_code == 200
+    exp_body = exp_res.json()
+    assert len(exp_body["room_polygons"]) == 3
+    assert exp_body["wall_source"] == "pdf_vector"

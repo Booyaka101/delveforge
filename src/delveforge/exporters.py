@@ -82,11 +82,18 @@ def export_dd2vtt(
     walls: list[WallSegment],
     portals: list[Portal],
     grid_info: GridInfo,
+    room_polygons: list[RoomPolygon] | None = None,
 ) -> Path:
     """Write a Universal VTT (.dd2vtt) JSON file."""
     target = Path(out_path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    payload = build_dd2vtt_payload(image_rgb, walls, portals, grid_info)
+    payload = build_dd2vtt_payload(
+        image_rgb,
+        walls,
+        portals,
+        grid_info,
+        room_polygons=room_polygons,
+    )
     target.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return target
 
@@ -439,8 +446,9 @@ def export_obsidian_vault(
     dm_rgb: np.ndarray,
     adventure: AdventureData,
     pins: list[MapPin],
+    room_polygons: list[RoomPolygon] | None = None,
 ) -> Path:
-    """Export an Obsidian Markdown vault with room notes, callouts, tables, and map assets."""
+    """Export an Obsidian Markdown vault with room notes, topology links, callouts, tables, and map assets."""
     root = Path(vault_dir)
     rooms_dir = root / "Rooms"
     assets_dir = root / "assets"
@@ -453,15 +461,27 @@ def export_obsidian_vault(
     (assets_dir / "dm_map.png").write_bytes(_png_bytes(dm_rgb))
 
     pin_by_room = {p.room_id.upper(): p for p in pins}
+    room_meta: list[tuple[RoomEntry, str]] = []
     room_links: list[str] = []
+    meta_by_id: dict[str, tuple[str, str]] = {}
     seen_stems: set[str] = set()
 
     for idx, room in enumerate(adventure.rooms):
         base_stem = _safe_filename(f"{room.room_id} - {room.title}")
         note_stem = base_stem if base_stem.lower() not in seen_stems else f"{base_stem}_{idx + 1}"
         seen_stems.add(note_stem.lower())
-        note_path = rooms_dir / f"{note_stem}.md"
+        room_meta.append((room, note_stem))
         room_links.append(f"- [[Rooms/{note_stem}|{room.heading}]]")
+        meta_by_id.setdefault(room.room_id.upper(), (note_stem, room.heading))
+
+    polys_by_room: dict[str, list[RoomPolygon]] = {}
+    for poly in room_polygons or []:
+        rid_key = poly.room_id.strip().upper()
+        if rid_key:
+            polys_by_room.setdefault(rid_key, []).append(poly)
+
+    for room, note_stem in room_meta:
+        note_path = rooms_dir / f"{note_stem}.md"
         pin = pin_by_room.get(room.room_id.upper())
         lines = [
             "---",
@@ -488,6 +508,59 @@ def export_obsidian_vault(
             lines.append("")
             lines.append(tbl)
             lines.append("")
+
+        matched_polys = polys_by_room.get(room.room_id.strip().upper(), [])
+        if matched_polys:
+            adj_links: list[str] = []
+            seen_adj: set[str] = set()
+            lights_lines: list[str] = []
+            lock_notes: list[str] = []
+            traps_list = []
+            rid_key = room.room_id.strip().upper()
+
+            for poly in matched_polys:
+                for adj_id in poly.adjacent_room_ids:
+                    adj_key = adj_id.strip().upper()
+                    if not adj_key or adj_key == rid_key or adj_key in seen_adj:
+                        continue
+                    seen_adj.add(adj_key)
+                    target_meta = meta_by_id.get(adj_key)
+                    if target_meta is not None:
+                        t_stem, t_heading = target_meta
+                        adj_links.append(f"- [[Rooms/{t_stem}|{t_heading}]]")
+                    elif not adj_id.startswith("poly_"):
+                        adj_links.append(f"- Room {adj_id}")
+                for lt in poly.lights:
+                    label = " ".join((lt.source_text or lt.animation_type or "Light source").split())
+                    lights_lines.append(f"- {label} ({lt.bright:g} ft bright / {lt.dim:g} ft dim)")
+                if poly.locked:
+                    lock_txt = f"Locked door (DC {poly.lock_dc})" if poly.lock_dc is not None else "Locked door"
+                    if lock_txt not in lock_notes:
+                        lock_notes.append(lock_txt)
+                traps_list.extend(poly.traps)
+
+            if adj_links:
+                lines.extend(["## Adjacent Rooms", "", *adj_links, ""])
+            if lights_lines:
+                lines.extend(["## Lighting", "", *lights_lines, ""])
+            if lock_notes:
+                lines.extend(["## Locked Entry", "", *[f"- {ln}" for ln in lock_notes], ""])
+            if traps_list:
+                lines.extend(["## Traps", ""])
+                for trap in traps_list:
+                    lines.append(f"> [!warning] Trap: {trap.name}" if trap.name else "> [!warning] Trap")
+                    meta_parts: list[str] = []
+                    if trap.dc is not None:
+                        meta_parts.append(f"DC {trap.dc}")
+                    if trap.damage:
+                        meta_parts.append(trap.damage)
+                    if meta_parts:
+                        lines.append(f"> {' · '.join(meta_parts)}")
+                    if trap.description and trap.description.strip().lower() != trap.name.strip().lower():
+                        for d_ln in trap.description.splitlines():
+                            lines.append(f"> {d_ln}")
+                    lines.append("")
+
         lines.append("Back to [[00 - Overview]]")
         note_path.write_text("\n".join(lines), encoding="utf-8")
 

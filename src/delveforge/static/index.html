@@ -79,7 +79,63 @@
     padding: 4px 6px;
   }
   .btn:hover { border-color: var(--accent); }
+  .btn:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   .btn:disabled { opacity: 0.5; cursor: progress; }
+  .foundry-panel summary {
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    list-style-position: inside;
+    user-select: none;
+  }
+  .foundry-panel[open] summary { margin-bottom: 8px; color: var(--text); }
+  .foundry-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .foundry-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+  .foundry-field input[type="url"],
+  .foundry-field input[type="password"],
+  .foundry-field input[type="text"] {
+    background: #232c39;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-size: 12px;
+    width: 100%;
+  }
+  .foundry-field input:user-invalid { border-color: var(--err); }
+  .foundry-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 11.5px;
+    margin: 2px 0;
+  }
+  .push-status {
+    font-size: 11.5px;
+    line-height: 1.35;
+    min-height: 0;
+    color: var(--muted);
+    word-break: break-word;
+  }
+  .push-status.ok { color: var(--ok); }
+  .push-status.err { color: var(--err); }
   .btn.active {
     background: var(--accent-dim);
     border-color: var(--accent);
@@ -300,10 +356,12 @@
     <label class="ctl">Min Thick <input type="number" id="thickInput" min="1" max="20" value="3" /></label>
     <label class="ctl"><input type="checkbox" id="hatchCheck" checked /> Hatch Filter</label>
     <label class="ctl"><input type="checkbox" id="deformCheck" /> Layout Deform</label>
+    <label class="ctl"><input type="checkbox" id="vectorCheck" checked /> Vector Walls</label>
     <button class="btn" id="retraceBtn">Re-Trace Walls</button>
     <div class="sep"></div>
     <label class="ctl"><input type="checkbox" id="showGrid" checked /> Grid</label>
     <label class="ctl"><input type="checkbox" id="snapCheck" /> Snap 1/2 Grid</label>
+    <label class="ctl"><input type="checkbox" id="showRegions" checked /> Regions &amp; Lights</label>
     <label class="ctl"><input type="checkbox" id="showWalls" checked /> Walls</label>
     <label class="ctl"><input type="checkbox" id="showPortals" checked /> Doors</label>
     <label class="ctl"><input type="checkbox" id="showPins" checked /> Pins</label>
@@ -336,8 +394,34 @@
         <a href="/api/download/dd2vtt" target="_blank">map.dd2vtt</a>
         <a href="/api/download/foundry" target="_blank">foundry_module.zip</a>
         <a href="/api/download/obsidian" target="_blank">obsidian_vault.zip</a>
-        <a href="/api/download/pins" target="_blank" style="grid-column: 1 / -1;">pins.json</a>
+        <a href="/api/download/pins" target="_blank">pins.json</a>
+        <a href="/api/download/topology" target="_blank">topology.json</a>
       </div>
+    </div>
+    <div class="side-section">
+      <details class="foundry-panel" id="foundryPushDetails">
+        <summary id="foundryPushHeading">Foundry v14 Push</summary>
+        <form class="foundry-form" id="foundryPushForm" action="/api/foundry/push" method="POST" aria-labelledby="foundryPushHeading">
+          <div class="foundry-field">
+            <label for="foundryBaseUrl">Base URL</label>
+            <input id="foundryBaseUrl" name="base_url" type="url" placeholder="http://127.0.0.1:30000" autocorrect="off" autocapitalize="none" spellcheck="false" required />
+          </div>
+          <div class="foundry-field">
+            <label for="foundryApiKey">API Token</label>
+            <input id="foundryApiKey" name="api_key" type="password" autocomplete="off" placeholder="Optional bearer token" />
+          </div>
+          <div class="foundry-field">
+            <label for="foundryWorldId">World ID</label>
+            <input id="foundryWorldId" name="world_id" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Optional world ID" />
+          </div>
+          <div class="foundry-check">
+            <input id="foundryDryRun" name="dry_run" type="checkbox" checked />
+            <label for="foundryDryRun">Dry Run (validate only)</label>
+          </div>
+          <button type="submit" class="btn primary" id="foundryPushBtn">Push to Foundry</button>
+          <div id="foundryPushResult" class="push-status" role="status" aria-live="polite"></div>
+        </form>
+      </details>
     </div>
     <div class="side-section" id="selectionBox">
       <div class="side-title">Inspector</div>
@@ -495,9 +579,15 @@ function hydrateControls() {
   document.getElementById("thickInput").value = d.params?.wall_min_thickness ?? 3;
   document.getElementById("hatchCheck").checked = d.params?.hatch_suppression ?? true;
   document.getElementById("deformCheck").checked = d.params?.use_layout_deform ?? false;
+  document.getElementById("vectorCheck").checked = d.params?.use_vector_walls ?? true;
   document.getElementById("undoScrubBtn").disabled = !(d.scrub_undo_depth > 0);
   state.eraseRects = d.params?.erase_rects || [];
-  document.getElementById("projectMeta").textContent = `${d.width}x${d.height} · ${d.walls.length}w / ${d.portals.length}d`;
+  const polys = d.room_polygons || [];
+  const lightCount = polys.reduce((acc, rp) => acc + ((rp.lights || []).length), 0);
+  const wallSource = d.wall_source || "raster";
+  const metaEl = document.getElementById("projectMeta");
+  metaEl.textContent = `${d.width}x${d.height} · ${d.walls.length}w / ${d.portals.length}d · ${polys.length}r / ${lightCount}L · ${wallSource}`;
+  metaEl.title = "Dimensions · walls / doors · room regions / lights · wall source";
 }
 
 function renderRooms() {
@@ -613,6 +703,17 @@ function updateInspector() {
   }
 }
 
+function hexToRgba(hex, alpha) {
+  const clean = String(hex || "").trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{6}$/.test(clean) || /^[0-9a-fA-F]{8}$/.test(clean)) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  return `rgba(255, 170, 51, ${alpha})`;
+}
+
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!state.playerImg && !state.dmImg) return;
@@ -657,6 +758,64 @@ function render() {
     for (let x = ox % p; x <= iw; x += p) { ctx.moveTo(x, 0); ctx.lineTo(x, ih); }
     for (let y = oy % p; y <= ih; y += p) { ctx.moveTo(0, y); ctx.lineTo(iw, y); }
     ctx.stroke();
+  }
+
+  if (d && document.getElementById("showRegions").checked) {
+    const ppg = Math.max(8, d.grid?.pixels_per_grid || 64);
+    (d.room_polygons || []).forEach((poly) => {
+      const verts = poly.vertices || [];
+      if (verts.length >= 3) {
+        const isSelRoom = Boolean(poly.room_id && state.selectedRoomId && poly.room_id.toUpperCase() === state.selectedRoomId.toUpperCase());
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(verts[0][0], verts[0][1]);
+        for (let i = 1; i < verts.length; i++) ctx.lineTo(verts[i][0], verts[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = isSelRoom
+          ? "rgba(224, 145, 50, 0.22)"
+          : (poly.room_id ? "rgba(79, 142, 247, 0.14)" : "rgba(147, 161, 179, 0.08)");
+        ctx.fill();
+        ctx.strokeStyle = isSelRoom ? "rgba(224, 145, 50, 0.85)" : "rgba(79, 142, 247, 0.55)";
+        ctx.lineWidth = 1.4 / state.zoom;
+        ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
+        ctx.stroke();
+        ctx.restore();
+      }
+      (poly.lights || []).forEach((lt) => {
+        const radiusPx = Math.max(12, (Math.max(lt.dim || 0, lt.bright || 0, 5) / 5.0) * ppg);
+        const grad = ctx.createRadialGradient(lt.x, lt.y, 1, lt.x, lt.y, radiusPx);
+        grad.addColorStop(0, hexToRgba(lt.color, 0.42));
+        grad.addColorStop(0.55, hexToRgba(lt.color, 0.18));
+        grad.addColorStop(1, hexToRgba(lt.color, 0.0));
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(lt.x, lt.y, radiusPx, 0, Math.PI * 2);
+        ctx.fill();
+
+        const dotR = 5 / Math.max(0.7, Math.sqrt(state.zoom));
+        ctx.beginPath();
+        ctx.arc(lt.x, lt.y, dotR, 0, Math.PI * 2);
+        ctx.fillStyle = hexToRgba(lt.color, 0.95);
+        ctx.fill();
+        ctx.lineWidth = 1.2 / state.zoom;
+        ctx.strokeStyle = "#11161d";
+        ctx.stroke();
+      });
+      (poly.traps || []).forEach((tr) => {
+        const trR = 5.5 / Math.max(0.7, Math.sqrt(state.zoom));
+        ctx.beginPath();
+        ctx.moveTo(tr.x, tr.y - trR);
+        ctx.lineTo(tr.x + trR, tr.y);
+        ctx.lineTo(tr.x, tr.y + trR);
+        ctx.lineTo(tr.x - trR, tr.y);
+        ctx.closePath();
+        ctx.fillStyle = "#ef5753";
+        ctx.fill();
+        ctx.lineWidth = 1.2 / state.zoom;
+        ctx.strokeStyle = "#11161d";
+        ctx.stroke();
+      });
+    });
   }
 
   if (d && document.getElementById("showWalls").checked) {
@@ -1036,7 +1195,7 @@ splitSlider.addEventListener("input", () => {
   render();
 });
 
-["showGrid", "showWalls", "showPortals", "showPins"].forEach((id) => {
+["showGrid", "showRegions", "showWalls", "showPortals", "showPins"].forEach((id) => {
   document.getElementById(id).addEventListener("change", render);
 });
 
@@ -1110,6 +1269,7 @@ async function runWithBusy(statusMsg, fn) {
     document.getElementById("retraceBtn"),
     document.getElementById("exportBtn"),
     document.getElementById("undoScrubBtn"),
+    document.getElementById("foundryPushBtn"),
   ];
   buttons.forEach((b) => {
     if (!b) return;
@@ -1185,6 +1345,7 @@ document.getElementById("retraceBtn").addEventListener("click", async () => {
         wall_min_thickness: Number(document.getElementById("thickInput").value) || 3,
         hatch_suppression: document.getElementById("hatchCheck").checked,
         grid_size: Number(document.getElementById("gridInput").value) || null,
+        use_vector_walls: document.getElementById("vectorCheck").checked,
         erase_rects: state.eraseRects,
       }),
     });
@@ -1192,7 +1353,7 @@ document.getElementById("retraceBtn").addEventListener("click", async () => {
     if (!res.ok) throw new Error(body.detail || "Retrace failed");
     await applyProjectPayload(body, {
       preserveView: true,
-      statusMessage: `Re-traced ${body.walls.length} walls & ${body.portals.length} doors (${body.grid.pixels_per_grid} px grid)`,
+      statusMessage: `Re-traced ${body.walls.length} walls & ${body.portals.length} doors (${body.wall_source || "raster"}, ${body.grid.pixels_per_grid} px grid)`,
     });
   });
 });
@@ -1222,6 +1383,7 @@ document.getElementById("candidateSelect").addEventListener("change", async (ev)
         hatch_suppression: document.getElementById("hatchCheck").checked,
         grid_size: Number(document.getElementById("gridInput").value) || null,
         use_layout_deform: document.getElementById("deformCheck").checked,
+        use_vector_walls: document.getElementById("vectorCheck").checked,
       }),
     });
     const body = await res.json();
@@ -1232,13 +1394,66 @@ document.getElementById("candidateSelect").addEventListener("change", async (ev)
 
 document.getElementById("exportBtn").addEventListener("click", async () => {
   if (!state.data) return;
-  await runWithBusy("Exporting .dd2vtt, Foundry module, and Obsidian vault...", async () => {
+  await runWithBusy("Exporting .dd2vtt, Foundry module, Obsidian vault, and topology...", async () => {
     await saveState();
     const res = await fetch("/api/export", { method: "POST" });
     const body = await res.json();
     if (!res.ok) throw new Error(body.detail || "Export failed");
-    setStatus("Saved & exported player_map.png, map.dd2vtt, foundry_module.zip, and obsidian/");
+    if (Array.isArray(body.room_polygons)) state.data.room_polygons = body.room_polygons;
+    if (Array.isArray(body.portals)) state.data.portals = body.portals;
+    if (body.wall_source) state.data.wall_source = body.wall_source;
+    hydrateControls();
+    render();
+    setStatus("Saved & exported player_map.png, map.dd2vtt, foundry_module.zip, obsidian/, and topology.json");
   });
+});
+
+document.getElementById("foundryPushForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const resEl = document.getElementById("foundryPushResult");
+  resEl.className = "push-status";
+  if (!state.data) {
+    resEl.textContent = "Load a PDF project before pushing to Foundry.";
+    resEl.classList.add("err");
+    return;
+  }
+  const baseUrlInput = document.getElementById("foundryBaseUrl");
+  const baseUrl = baseUrlInput.value.trim();
+  if (!baseUrl) {
+    baseUrlInput.setAttribute("aria-invalid", "true");
+    baseUrlInput.focus();
+    resEl.textContent = "Enter a Foundry base URL (http:// or https://).";
+    resEl.classList.add("err");
+    return;
+  }
+  baseUrlInput.removeAttribute("aria-invalid");
+  await runWithBusy("Sending bundle to Foundry v14 endpoint...", async () => {
+    const res = await fetch("/api/foundry/push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        base_url: baseUrl,
+        api_key: document.getElementById("foundryApiKey").value.trim(),
+        world_id: document.getElementById("foundryWorldId").value.trim(),
+        dry_run: document.getElementById("foundryDryRun").checked,
+      }),
+    });
+    const body = await res.json();
+    if (!res.ok) {
+      const msg = body.detail || `Foundry push failed (${res.status})`;
+      resEl.textContent = msg;
+      resEl.classList.add("err");
+      throw new Error(msg);
+    }
+    const mode = body.dry_run ? "Dry run OK" : "Pushed OK";
+    const summary = `${mode}: ${body.journals_pushed} journals, ${body.walls_pushed} walls, ${body.lights_pushed} lights, ${body.regions_pushed} regions`;
+    resEl.textContent = summary;
+    resEl.classList.add("ok");
+    setStatus(summary);
+  });
+});
+document.getElementById("foundryBaseUrl").addEventListener("input", (ev) => {
+  ev.target.removeAttribute("aria-invalid");
 });
 
 (async () => {
