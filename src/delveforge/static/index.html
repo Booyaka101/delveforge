@@ -770,17 +770,17 @@ function render() {
       const verts = poly.vertices || [];
       if (verts.length >= 3) {
         const isSelRoom = Boolean(poly.room_id && state.selectedRoomId && poly.room_id.toUpperCase() === state.selectedRoomId.toUpperCase());
+        const polyPath = new Path2D();
+        polyPath.moveTo(verts[0][0], verts[0][1]);
+        for (let i = 1; i < verts.length; i++) polyPath.lineTo(verts[i][0], verts[i][1]);
+        polyPath.closePath();
         ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(verts[0][0], verts[0][1]);
-        for (let i = 1; i < verts.length; i++) ctx.lineTo(verts[i][0], verts[i][1]);
-        ctx.closePath();
         ctx.fillStyle = isSelRoom
           ? "rgba(224, 145, 50, 0.22)"
           : (poly.room_id ? "rgba(79, 142, 247, 0.14)" : "rgba(147, 161, 179, 0.08)");
-        ctx.fill();
+        ctx.fill(polyPath);
         ctx.save();
-        ctx.clip();
+        ctx.clip(polyPath);
         (poly.lights || []).forEach((lt) => {
           const radiusPx = Math.max(12, (Math.max(lt.dim || 0, lt.bright || 0, 5) / 5.0) * ppg);
           const grad = ctx.createRadialGradient(lt.x, lt.y, 1, lt.x, lt.y, radiusPx);
@@ -796,7 +796,7 @@ function render() {
         ctx.strokeStyle = isSelRoom ? "rgba(224, 145, 50, 0.85)" : "rgba(79, 142, 247, 0.55)";
         ctx.lineWidth = 1.4 / state.zoom;
         ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
-        ctx.stroke();
+        ctx.stroke(polyPath);
         ctx.restore();
       }
       (poly.lights || []).forEach((lt) => {
