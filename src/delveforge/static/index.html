@@ -1,455 +1,2179 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DelveForge Workbench</title>
+<title>DelveForge / Workbench</title>
 <style>
+  /* ==========================================================================
+     Booyaka Design System v3 - Crisp Obsidian / Pure Paper
+     Author: Christo Bosch (Booyaka101)
+     Zero external dependencies. Offline-first local workbench.
+     ========================================================================== */
+
   :root {
-    --bg: #0f1318;
-    --panel: #161c24;
-    --panel-alt: #1d2530;
-    --border: #2a3442;
-    --text: #e7edf5;
-    --muted: #93a1b3;
-    --accent: #e09132;
-    --accent-dim: rgba(224, 145, 50, 0.18);
-    --wall: #39d0ff;
-    --door: #ff6b4a;
-    --secret: #c678ff;
-    --pin: #f5b942;
-    --ok: #38c172;
-    --err: #ef5753;
+    color-scheme: light;
+
+    /* Surfaces & Ink - Pure Paper Light (v3) */
+    --bg: #f8f8f9;
+    --surface: #ffffff;
+    --surface-2: #ffffff;
+    --surface-subtle: #f1f1f3;
+    --surface-hover: #e8e8ec;
+    --border: rgba(15, 15, 20, 0.08);
+    --border-strong: rgba(15, 15, 20, 0.16);
+    --ink: #111113;
+    --ink-2: #52525b;
+    --ink-3: #71717a;
+
+    /* Brand Accent - Signal Terracotta */
+    --accent: #d94e2a;
+    --accent-hover: #c2411f;
+    --accent-soft: rgba(217, 78, 42, 0.10);
+    --accent-ink: #9f3216;
+    --on-accent: #ffffff;
+
+    /* Translucent Semantic Tokens (Light) */
+    --forest: #15803d;
+    --forest-soft: rgba(21, 128, 61, 0.10);
+    --forest-ink: #14532d;
+
+    --ochre: #b45309;
+    --ochre-soft: rgba(180, 83, 9, 0.11);
+    --ochre-ink: #78350f;
+
+    --crimson: #dc2626;
+    --crimson-soft: rgba(220, 38, 38, 0.10);
+    --crimson-ink: #991b1b;
+
+    --steel: #0369a1;
+    --steel-soft: rgba(3, 105, 161, 0.10);
+    --steel-ink: #0c4a6e;
+
+    --pause: #52525b;
+    --pause-soft: #f1f1f3;
+    --pause-ink: #27272a;
+
+    /* Controls & Chrome */
+    --switch-off: #d4d4d8;
+    --switch-thumb: #ffffff;
+    --dot-grid: rgba(15, 15, 20, 0.07);
+    --scrim: rgba(15, 15, 20, 0.34);
+    --canvas-bg: #ededf0;
+    --badge-glass: rgba(255, 255, 255, 0.90);
+
+    /* Elevation & Geometry */
+    --shadow-sm: 0 1px 2px rgba(15, 15, 20, 0.05);
+    --shadow-md: 0 10px 28px rgba(15, 15, 20, 0.10);
+    --radius-sm: 4px;
+    --radius: 6px;
+    --topbar-h: 46px;
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-prose: ui-serif, Georgia, "Iowan Old Style", Cambria, serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    accent-color: var(--accent);
   }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+
+      /* Surfaces & Ink - Crisp Obsidian Dark (v3) */
+      --bg: #0c0c0d;
+      --surface: #131315;
+      --surface-2: #1a1a1d;
+      --surface-subtle: #1f1f23;
+      --surface-hover: #27272c;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --ink: #f4f4f6;
+      --ink-2: #a1a1aa;
+      --ink-3: #7c7c86;
+
+      /* Brand Accent - Signal Terracotta (Dark) */
+      --accent: #f06a43;
+      --accent-hover: #f5805d;
+      --accent-soft: rgba(240, 106, 67, 0.14);
+      --accent-ink: #ffb39b;
+      --on-accent: #0c0c0d;
+
+      /* Translucent Semantic Tokens (Dark) */
+      --forest: #34d399;
+      --forest-soft: rgba(52, 211, 153, 0.13);
+      --forest-ink: #a7f3d0;
+
+      --ochre: #fbbf24;
+      --ochre-soft: rgba(251, 191, 36, 0.14);
+      --ochre-ink: #fde68a;
+
+      --crimson: #f87171;
+      --crimson-soft: rgba(248, 113, 113, 0.14);
+      --crimson-ink: #fecaca;
+
+      --steel: #60a5fa;
+      --steel-soft: rgba(96, 165, 250, 0.14);
+      --steel-ink: #bfdbfe;
+
+      --pause: #a1a1aa;
+      --pause-soft: #1f1f23;
+      --pause-ink: #d4d4d8;
+
+      /* Controls & Chrome (Dark) */
+      --switch-off: #323238;
+      --switch-thumb: #f4f4f6;
+      --dot-grid: rgba(255, 255, 255, 0.06);
+      --scrim: rgba(0, 0, 0, 0.56);
+      --canvas-bg: #080809;
+      --badge-glass: rgba(19, 19, 21, 0.88);
+
+      /* Elevation (Dark) */
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.50);
+    }
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #0c0c0d;
+    --surface: #131315;
+    --surface-2: #1a1a1d;
+    --surface-subtle: #1f1f23;
+    --surface-hover: #27272c;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --ink: #f4f4f6;
+    --ink-2: #a1a1aa;
+    --ink-3: #7c7c86;
+
+    --accent: #f06a43;
+    --accent-hover: #f5805d;
+    --accent-soft: rgba(240, 106, 67, 0.14);
+    --accent-ink: #ffb39b;
+    --on-accent: #0c0c0d;
+
+    --forest: #34d399;
+    --forest-soft: rgba(52, 211, 153, 0.13);
+    --forest-ink: #a7f3d0;
+
+    --ochre: #fbbf24;
+    --ochre-soft: rgba(251, 191, 36, 0.14);
+    --ochre-ink: #fde68a;
+
+    --crimson: #f87171;
+    --crimson-soft: rgba(248, 113, 113, 0.14);
+    --crimson-ink: #fecaca;
+
+    --steel: #60a5fa;
+    --steel-soft: rgba(96, 165, 250, 0.14);
+    --steel-ink: #bfdbfe;
+
+    --pause: #a1a1aa;
+    --pause-soft: #1f1f23;
+    --pause-ink: #d4d4d8;
+
+    --switch-off: #323238;
+    --switch-thumb: #f4f4f6;
+    --dot-grid: rgba(255, 255, 255, 0.06);
+    --scrim: rgba(0, 0, 0, 0.56);
+    --canvas-bg: #080809;
+    --badge-glass: rgba(19, 19, 21, 0.88);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.50);
+  }
+
+  /* --------------------------------------------------------------------------
+     Base Reset & Utilities
+     -------------------------------------------------------------------------- */
+
   * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    height: 100%;
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+
+  body {
+    font: 13.5px/1.45 var(--font-ui);
     background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 13px;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, select, textarea { font: inherit; color: inherit; }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .hidden { display: none !important; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .prose { font: 15px/1.55 var(--font-prose); color: var(--ink); }
+
+  html[data-embed="1"] [data-hide-embed] { display: none !important; }
+  html[data-embed="1"] .studio-shell { grid-template-rows: minmax(0, 1fr); }
+
+  /* --------------------------------------------------------------------------
+     Shell B: 46px Top Instrument Bar + 372px Control Rail + Studio Stage
+     -------------------------------------------------------------------------- */
+
+  .studio-shell {
+    display: grid;
+    grid-template-rows: var(--topbar-h) minmax(0, 1fr);
+    height: 100vh;
+    width: 100vw;
     overflow: hidden;
   }
-  .app {
+
+  .topbar {
+    height: var(--topbar-h);
     display: grid;
-    grid-template-rows: 52px 42px 1fr 28px;
-    grid-template-columns: 1fr 340px;
-    height: 100vh;
-  }
-  header {
-    grid-column: 1 / -1;
-    display: flex;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 10px;
     padding: 0 14px;
-    background: var(--panel);
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
+    z-index: 30;
   }
-  .brand {
-    font-weight: 700;
-    font-size: 15px;
-    letter-spacing: 0.4px;
-    color: var(--accent);
-    margin-right: 8px;
-    white-space: nowrap;
-  }
-  .toolbar {
-    grid-column: 1 / -1;
+
+  .topbar-left {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 0 14px;
-    background: var(--panel-alt);
-    border-bottom: 1px solid var(--border);
-    overflow-x: auto;
+    min-width: 0;
   }
-  .btn, select, input[type="number"] {
-    background: #232c39;
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 5px;
-    padding: 5px 10px;
-    font-size: 12px;
-    cursor: pointer;
+
+  .brand-mark {
+    display: block;
+    width: 16px;
+    height: 16px;
+    color: var(--ink);
+    flex-shrink: 0;
   }
-  input[type="number"] {
-    width: 62px;
-    cursor: text;
-    padding: 4px 6px;
+
+  .brand-name {
+    font-size: 14.5px;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    line-height: 1;
+    white-space: nowrap;
   }
-  .btn:hover { border-color: var(--accent); }
-  .btn:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .btn:disabled { opacity: 0.5; cursor: progress; }
-  .foundry-panel summary {
-    cursor: pointer;
+
+  .brand-sep {
+    color: var(--border-strong);
+    font-family: var(--font-mono);
     font-size: 11px;
-    font-weight: 700;
+  }
+
+  .brand-sub {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
-    letter-spacing: 0.6px;
-    color: var(--muted);
-    list-style-position: inside;
-    user-select: none;
+    color: var(--ink-3);
+    white-space: nowrap;
   }
-  .foundry-panel[open] summary { margin-bottom: 8px; color: var(--text); }
-  .foundry-form {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .foundry-field {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    color: var(--muted);
-    font-size: 11.5px;
-  }
-  .foundry-field input[type="url"],
-  .foundry-field input[type="password"],
-  .foundry-field input[type="text"] {
-    background: #232c39;
-    color: var(--text);
+
+  .brand-ver {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10.5px;
+    color: var(--ink-3);
+    padding: 1px 5px;
     border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 4px 6px;
-    font-size: 12px;
-    width: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    white-space: nowrap;
   }
-  .foundry-field input:user-invalid { border-color: var(--err); }
-  .foundry-check {
+
+  .topbar-tabs {
+    display: flex;
+    align-items: stretch;
+    height: var(--topbar-h);
+    gap: 2px;
+  }
+
+  .mode-tab {
+    position: relative;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    padding: 0 16px;
+    height: 100%;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: var(--muted);
-    font-size: 11.5px;
-    margin: 2px 0;
-  }
-  .push-status {
-    font-size: 11.5px;
-    line-height: 1.35;
-    min-height: 0;
-    color: var(--muted);
-    word-break: break-word;
-  }
-  .push-status.ok { color: var(--ok); }
-  .push-status.err { color: var(--err); }
-  .btn.active {
-    background: var(--accent-dim);
-    border-color: var(--accent);
-    color: #ffd399;
+    font-size: 13px;
     font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.12s ease, background 0.12s ease;
   }
-  .btn.primary {
-    background: var(--accent);
-    color: #111;
-    border-color: var(--accent);
+
+  .mode-tab:hover {
+    color: var(--ink);
+    background: var(--surface-subtle);
+  }
+
+  .mode-tab.active {
+    color: var(--ink);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .tab-count {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10px;
     font-weight: 600;
+    padding: 0 5px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    color: var(--ink-3);
+    border: 1px solid var(--border);
+    line-height: 16px;
   }
-  .btn.primary:hover { filter: brightness(1.08); }
-  .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
-  label.ctl {
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .telemetry-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    padding: 0;
+    height: 28px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+
+  .telemetry-btn:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
+  }
+
+  .telem-seg {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: var(--muted);
-    font-size: 12px;
+    padding: 0 9px;
+    height: 100%;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--ink-2);
     white-space: nowrap;
   }
+
+  .telem-seg + .telem-seg { border-left: 1px solid var(--border); }
+
+  .telem-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink-3);
+    flex-shrink: 0;
+  }
+
+  .telem-ok { color: var(--forest-ink); }
+  .telem-ok .telem-dot { background: var(--forest); }
+  .telem-warn { color: var(--ochre-ink); }
+  .telem-warn .telem-dot { background: var(--ochre); }
+  .telem-err { color: var(--crimson-ink); }
+  .telem-err .telem-dot { background: var(--crimson); }
+
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+
+  .icon-btn:hover {
+    color: var(--ink);
+    border-color: var(--border-strong);
+    background: var(--surface-subtle);
+  }
+
+  /* --------------------------------------------------------------------------
+     Studio Body & Left Control Rail (372px)
+     -------------------------------------------------------------------------- */
+
+  .studio-body {
+    display: grid;
+    grid-template-columns: 372px minmax(0, 1fr);
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .control-rail {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }
+
+  .rail-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .rail-sec {
+    padding: 13px 15px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .rail-sec:last-child { border-bottom: 0; }
+
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .sec-title {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  .field-stack { display: flex; flex-direction: column; gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .field-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+  .field-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  .field-hint {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  .text-input,
+  .search-input {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: var(--radius-sm);
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .text-input-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+  }
+
+  .text-input:focus-visible,
+  .search-input:focus-visible,
+  .custom-select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  .text-input:user-invalid,
+  .text-input[aria-invalid="true"] {
+    border-color: var(--crimson);
+  }
+
+  .select-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .custom-select {
+    width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: var(--radius-sm);
+    padding: 5px 26px 5px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  .custom-select-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+  }
+
+  .select-chevron {
+    position: absolute;
+    right: 8px;
+    width: 12px;
+    height: 12px;
+    color: var(--ink-3);
+    pointer-events: none;
+  }
+
+  /* Drop Zone */
+  .drop-zone {
+    width: 100%;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--bg);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+
+  .drop-zone:hover:not(:disabled),
+  .drop-zone.has-files {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .drop-zone.has-files { border-style: solid; }
+  .drop-zone:disabled {
+    background: var(--surface-subtle);
+    color: var(--ink-3);
+    border-color: var(--border);
+    opacity: 1;
+    cursor: not-allowed;
+  }
+
+  .drop-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .drop-tag {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+    padding: 1px 5px;
+    border-radius: 3px;
+    align-self: flex-start;
+  }
+
+  .drop-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .drop-hint {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+  }
+
+  /* Buttons (Flat Neutral Disabled CTAs) */
+  .cta-btn {
+    width: 100%;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+
+  .cta-btn:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  .cta-btn:disabled {
+    background: var(--surface-subtle);
+    color: var(--ink-3);
+    border: 1px solid var(--border);
+    opacity: 1;
+    cursor: not-allowed;
+  }
+
+  .bar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 4px 9px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+
+  .bar-btn:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    border-color: var(--ink-3);
+  }
+
+  .bar-btn.active {
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+
+  .bar-btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .bar-btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  .bar-btn:disabled {
+    background: var(--surface-subtle);
+    color: var(--ink-3);
+    border-color: var(--border);
+    opacity: 1;
+    cursor: not-allowed;
+  }
+
+  /* Custom-Drawn Tactile Switch (.sw-control) */
+  .switch-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 0;
+    cursor: pointer;
+    user-select: none;
+    min-width: 0;
+  }
+
+  .switch-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .switch-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .switch-sub { font-size: 10.5px; color: var(--ink-3); }
+
+  .sw-control {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .sw-input {
+    position: absolute;
+    opacity: 0;
+    width: 28px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .sw-track {
+    width: 28px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--switch-off);
+    border: 1px solid var(--border-strong);
+    position: relative;
+    transition: background 0.14s ease, border-color 0.14s ease;
+  }
+
+  .sw-thumb {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--switch-thumb);
+    transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .sw-input:checked + .sw-track {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .sw-input:checked + .sw-track .sw-thumb { transform: translateX(12px); }
+
+  .sw-input:focus-visible + .sw-track {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Collapsible Advanced / Foundry Drawer inside Rail */
+  details.adv-drawer summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  details.adv-drawer summary::-webkit-details-marker { display: none; }
+  .adv-chevron { width: 13px; height: 13px; color: var(--ink-3); transition: transform 0.14s ease; }
+  details.adv-drawer[open] .adv-chevron { transform: rotate(180deg); }
+  .adv-body { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+  .inline-alert {
+    padding: 6px 9px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--steel);
+    background: var(--steel-soft);
+    color: var(--steel-ink);
+    font-size: 11.5px;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+
+  .inline-alert.ok {
+    border-left-color: var(--forest);
+    background: var(--forest-soft);
+    color: var(--forest-ink);
+  }
+
+  .inline-alert.err {
+    border-left-color: var(--crimson);
+    background: var(--crimson-soft);
+    color: var(--crimson-ink);
+  }
+
+  .inline-alert:empty { display: none; }
+
+  /* Inspector & Room Keys */
+  .inspector-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 9px 10px;
+    font-size: 12px;
+    color: var(--ink-2);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .inspector-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .inspector-head strong { color: var(--ink); font-size: 12.5px; }
+
+  .rooms-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 280px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  .room-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--pause);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: border-color 0.1s ease, background 0.1s ease;
+  }
+
+  .room-card:hover { background: var(--surface-subtle); }
+  .room-card.is-pinned { border-left-color: var(--forest); }
+  .room-card.selected {
+    border-color: var(--accent);
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .room-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 3px;
+  }
+
+  .room-badges { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--surface-subtle);
+    color: var(--ink-2);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .status-pill.ok {
+    background: var(--forest-soft);
+    color: var(--forest-ink);
+    border-color: transparent;
+  }
+
+  .status-pill.warn {
+    background: var(--ochre-soft);
+    color: var(--ochre-ink);
+    border-color: transparent;
+  }
+
+  .status-pill.err {
+    background: var(--crimson-soft);
+    color: var(--crimson-ink);
+    border-color: transparent;
+  }
+
+  .status-pill.info {
+    background: var(--steel-soft);
+    color: var(--steel-ink);
+    border-color: transparent;
+  }
+
+  .read-aloud {
+    font-family: var(--font-prose);
+    font-style: italic;
+    color: var(--ink-2);
+    border-left: 2px solid var(--accent);
+    padding-left: 7px;
+    margin: 4px 0;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .room-body {
+    color: var(--ink-3);
+    font-size: 11.5px;
+    line-height: 1.38;
+  }
+
+  .room-card.selected .room-body { color: var(--ink-2); }
+
+  .export-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .export-links a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    text-decoration: none;
+    color: var(--ink-2);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 5px 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+  }
+
+  .export-links a:hover {
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+
+  .rail-footer {
+    border-top: 1px solid var(--border);
+    padding: 11px 15px 12px;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .rail-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+  }
+
+  /* --------------------------------------------------------------------------
+     Right Studio Stage
+     -------------------------------------------------------------------------- */
+
+  .studio-stage {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  .stage-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Hairline Metric Ledger */
+  .metric-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0;
+    padding: 0 12px;
+    height: 36px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    color: var(--ink-2);
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+
+  .metric-seg {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .metric-seg:first-child { padding-left: 0; }
+  .metric-seg + .metric-seg { border-left: 1px solid var(--border); }
+
+  .metric-k {
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    font-weight: 600;
+  }
+
+  .metric-v { font-weight: 700; color: var(--ink); }
+  .metric-v.ok { color: var(--forest); }
+  .metric-v.ochre { color: var(--ochre); }
+  .metric-v.info { color: var(--steel); }
+
+  /* Canvas Tool Strip */
+  .tool-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+
+  .seg-bar {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .seg-opt {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+  }
+
+  .seg-opt:hover { color: var(--ink); }
+
+  .seg-opt.active {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .seg-opt svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+  .tool-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border);
+    margin: 0 2px;
+    flex-shrink: 0;
+  }
+
+  .inline-num-ctl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .inline-num-ctl input {
+    width: 50px;
+    padding: 3px 5px;
+    height: 26px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    text-align: center;
+  }
+
+  /* Interactive Canvas Wrap */
   .canvas-wrap {
     position: relative;
-    background: #0a0d11;
+    flex: 1;
+    min-height: 0;
+    background: var(--canvas-bg);
     overflow: hidden;
     user-select: none;
   }
+
   .canvas-wrap.drag-over::after {
     content: "Drop PDF to load adventure";
     position: absolute;
     inset: 14px;
     border: 2px dashed var(--accent);
-    border-radius: 10px;
-    background: rgba(15, 19, 24, 0.82);
-    color: #ffd399;
+    border-radius: var(--radius);
+    background: var(--badge-glass);
+    color: var(--accent-ink);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
-    font-weight: 700;
+    font-size: 15px;
+    font-weight: 650;
     pointer-events: none;
-    z-index: 20;
+    z-index: 25;
   }
+
   canvas {
     display: block;
     width: 100%;
     height: 100%;
     cursor: crosshair;
   }
-  .empty-state {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    background: rgba(10, 13, 17, 0.9);
-    pointer-events: auto;
-  }
-  .empty-state.hidden { display: none; }
-  .empty-box {
-    border: 2px dashed var(--border);
-    border-radius: 10px;
-    padding: 28px 36px;
-    text-align: center;
-    max-width: 420px;
-    background: var(--panel);
-  }
-  aside {
-    background: var(--panel);
-    border-left: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .side-section {
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
-  }
-  .side-title {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    color: var(--muted);
-    margin-bottom: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .rooms-list {
-    flex: 1;
-    overflow-y: auto;
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .room-card {
-    background: var(--panel-alt);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 9px 10px;
-    cursor: pointer;
-  }
-  .room-card.selected { border-color: var(--accent); background: #242d3b; }
-  .room-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    font-weight: 600;
-    margin-bottom: 4px;
-  }
-  .room-badge {
-    font-size: 10px;
-    padding: 2px 6px;
-    border-radius: 99px;
-    background: #273242;
-    color: var(--muted);
-  }
-  .room-badge.pinned { background: rgba(56, 193, 114, 0.16); color: #7ce3a6; }
-  .read-aloud {
-    font-style: italic;
-    color: #d6c5a3;
-    border-left: 2px solid var(--accent);
-    padding-left: 7px;
-    margin: 5px 0;
-    font-size: 11.5px;
-    line-height: 1.35;
-  }
-  .room-body {
-    color: var(--muted);
-    font-size: 11.5px;
-    line-height: 1.35;
-    max-height: 54px;
-    overflow: hidden;
-  }
-  .room-card.selected .room-body {
-    max-height: none;
-    color: var(--text);
-  }
-  .export-links {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .export-links a {
-    display: block;
-    text-align: center;
-    text-decoration: none;
-    color: var(--text);
-    background: #232c39;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 5px 6px;
-    font-size: 11.5px;
-  }
-  .export-links a:hover { border-color: var(--accent); color: #ffd399; }
-  footer {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 12px;
-    background: #0c1015;
-    border-top: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 11.5px;
-  }
+
+  /* Split Comparison Pill */
   .slider-badge {
     position: absolute;
     bottom: 12px;
     left: 12px;
-    background: rgba(15, 19, 24, 0.88);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 6px 10px;
+    background: var(--badge-glass);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 5px 10px;
     display: flex;
     align-items: center;
     gap: 8px;
     z-index: 5;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
-  #splitSlider { width: 140px; accent-color: var(--accent); }
-  #fileInput { display: none; }
+
+  .slider-lbl-dm { color: var(--accent-ink); }
+  .slider-lbl-pl { color: var(--forest-ink); }
+  #splitSlider { width: 132px; accent-color: var(--accent); cursor: ew-resize; }
+
+  /* Architectural Micro-Dot Idle Stage */
+  .stage-dots {
+    background-color: var(--bg);
+    background-image: radial-gradient(circle, var(--dot-grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow-y: auto;
+    padding: 32px;
+    z-index: 10;
+  }
+
+  .empty-state.hidden { display: none; }
+
+  .idle-wrap {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .idle-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .idle-hero h1 {
+    margin: 7px 0 9px;
+    font-size: clamp(1.45rem, 2.2vw, 1.95rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: var(--ink);
+    max-width: 30ch;
+  }
+
+  .idle-hero p {
+    margin: 0 0 16px;
+    font-size: 14px;
+    color: var(--ink-2);
+    max-width: 58ch;
+  }
+
+  .pipe-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  .pipe-node { padding: 12px 13px; display: flex; flex-direction: column; gap: 3px; }
+  .pipe-node + .pipe-node { border-left: 1px solid var(--border); }
+  .pipe-num { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: var(--accent); }
+  .pipe-name { font-size: 12.5px; font-weight: 650; color: var(--ink); }
+  .pipe-desc { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); }
+
+  .spec-table {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .spec-cell { padding: 11px 14px; display: flex; flex-direction: column; gap: 3px; }
+  .spec-cell:first-child { padding-left: 0; }
+  .spec-cell + .spec-cell { border-left: 1px solid var(--border); }
+  .spec-k { font-size: 12.5px; font-weight: 650; color: var(--ink); }
+  .spec-v { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
+
+  /* Artifacts & Topology Stage View */
+  .stage-artifacts {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 24px 28px;
+  }
+
+  .artifacts-wrap {
+    max-width: 920px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 16px 18px;
+  }
+
+  .artifact-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .artifact-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 13px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    text-decoration: none;
+    color: var(--ink);
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+
+  .artifact-card:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .artifact-name {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .artifact-desc { font-size: 12px; color: var(--ink-2); }
+
+  .topo-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .topo-table th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .topo-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  .topo-table tr:last-child td { border-bottom: 0; }
+
+  /* Telemetry Footer */
+  .stage-footer {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 12px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--ink-3);
+    flex-shrink: 0;
+  }
+
+  .stage-footer #statusText {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ink-2);
+  }
+
+  .stage-footer #statusText.is-err { color: var(--crimson); }
+
+  /* --------------------------------------------------------------------------
+     Slide-Over Environment Drawer & Shortcuts Popover
+     -------------------------------------------------------------------------- */
+
+  .drawer-scrim {
+    position: fixed;
+    inset: 0;
+    background: var(--scrim);
+    z-index: 60;
+  }
+
+  .slide-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(440px, 100vw);
+    background: var(--surface);
+    border-left: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-md);
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .slide-drawer.open { transform: translateX(0); }
+
+  .drawer-head {
+    height: var(--topbar-h);
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .drawer-head h2 {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  .drawer-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-subtle);
+    flex-shrink: 0;
+  }
+
+  .drawer-stat { padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .drawer-stat + .drawer-stat { border-left: 1px solid var(--border); }
+  .drawer-stat-k { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+  .drawer-stat-v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; color: var(--ink); }
+
+  .drawer-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .code-pre {
+    margin: 0;
+    padding: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--ink-2);
+  }
+
+  kbd {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface-subtle);
+    color: var(--ink);
+  }
+
+  .shortcuts-popover {
+    position: fixed;
+    right: 14px;
+    top: 54px;
+    width: 300px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-md);
+    padding: 12px 14px;
+    z-index: 55;
+  }
+
+  .shortcuts-popover h2 {
+    margin: 0 0 8px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .shortcut-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 960px) {
+    html, body { overflow: auto; }
+    .studio-shell { height: auto; min-height: 100vh; width: 100%; overflow: visible; grid-template-rows: auto auto; }
+    .topbar { height: auto; grid-template-columns: 1fr auto; padding: 8px 12px 0; }
+    .topbar-tabs { grid-column: 1 / -1; order: 3; height: 38px; margin-top: 6px; border-top: 1px solid var(--border); }
+    .studio-body { grid-template-columns: 1fr; height: auto; overflow: visible; }
+    .control-rail { border-right: 0; border-bottom: 1px solid var(--border); }
+    .rail-scroll { overflow: visible; }
+    .canvas-wrap { min-height: 520px; }
+    .pipe-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spec-table { grid-template-columns: 1fr; }
+    .spec-cell { padding-left: 0; }
+    .spec-cell + .spec-cell { border-left: 0; border-top: 1px solid var(--border); }
+    .artifact-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <div class="brand">DELVEFORGE</div>
-    <button class="btn primary" id="uploadBtn">Load PDF</button>
-    <input type="file" id="fileInput" accept=".pdf" />
-    <label class="ctl">Map:
-      <select id="candidateSelect"></select>
-    </label>
-    <div class="sep"></div>
-    <button class="btn active" data-tool="select">Select / Drag</button>
-    <button class="btn" data-tool="pin">Add Pin</button>
-    <button class="btn" data-tool="wall">Draw Wall</button>
-    <button class="btn" data-tool="portal">Draw Door</button>
-    <button class="btn" data-tool="eraser">Eraser</button>
-    <button class="btn" data-tool="scrub">Scrub Brush</button>
-    <label class="ctl">Brush px <input type="number" id="brushInput" min="4" max="80" value="16" /></label>
-    <div class="sep"></div>
-    <button class="btn" id="undoBtn">Undo</button>
-    <button class="btn" id="undoScrubBtn" disabled>Undo Scrub</button>
-    <button class="btn" id="deleteSelBtn">Delete Selected</button>
-    <button class="btn" id="fitBtn">Fit View</button>
-    <div style="flex:1"></div>
-    <button class="btn primary" id="exportBtn">Save &amp; Export</button>
-  </header>
+  <div class="studio-shell">
+    <header class="topbar" data-hide-embed>
+      <div class="topbar-left">
+        <svg class="brand-mark" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="2" stroke="currentColor" stroke-width="1.25"/>
+          <rect x="3" y="3" width="5.5" height="5.5" rx="0.75" fill="var(--accent)"/>
+          <line x1="10.25" y1="3.5" x2="13" y2="3.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+          <line x1="10.25" y1="6.5" x2="13" y2="6.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+          <line x1="3" y1="11.5" x2="13" y2="11.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+        </svg>
+        <span class="brand-name">delveforge</span>
+        <span class="brand-sep" aria-hidden="true">/</span>
+        <span class="brand-sub">WORKBENCH</span>
+        <span class="brand-ver" id="brandVer">v1.3.0</span>
+      </div>
 
-  <div class="toolbar">
-    <label class="ctl">Grid px <input type="number" id="gridInput" min="8" max="512" value="64" /></label>
-    <label class="ctl">Wall Thresh <input type="number" id="threshInput" min="10" max="245" value="95" /></label>
-    <label class="ctl">Min Thick <input type="number" id="thickInput" min="1" max="20" value="3" /></label>
-    <label class="ctl"><input type="checkbox" id="hatchCheck" checked /> Hatch Filter</label>
-    <label class="ctl"><input type="checkbox" id="deformCheck" /> Layout Deform</label>
-    <label class="ctl"><input type="checkbox" id="vectorCheck" checked /> Vector Walls</label>
-    <button class="btn" id="retraceBtn">Re-Trace Walls</button>
-    <div class="sep"></div>
-    <label class="ctl"><input type="checkbox" id="showGrid" checked /> Grid</label>
-    <label class="ctl"><input type="checkbox" id="snapCheck" /> Snap 1/2 Grid</label>
-    <label class="ctl"><input type="checkbox" id="showRegions" checked /> Regions &amp; Lights</label>
-    <label class="ctl"><input type="checkbox" id="showWalls" checked /> Walls</label>
-    <label class="ctl"><input type="checkbox" id="showPortals" checked /> Doors</label>
-    <label class="ctl"><input type="checkbox" id="showPins" checked /> Pins</label>
+      <nav class="topbar-tabs" role="tablist" aria-label="Workbench view">
+        <button type="button" class="mode-tab active" role="tab" aria-selected="true" data-stage-tab="workbench">Map Studio</button>
+        <button type="button" class="mode-tab" role="tab" aria-selected="false" data-stage-tab="artifacts">
+          Topology &amp; Exports
+          <span class="tab-count" id="tabRoomCount">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button type="button" class="telemetry-btn" id="env-toggle" title="Open environment diagnostics">
+          <span class="telem-seg" id="telemAccel"><span class="telem-dot"></span>PROBING</span>
+          <span class="telem-seg">LOCAL</span>
+        </button>
+        <button type="button" class="icon-btn" id="shortcuts-toggle" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch light/dark theme" title="Switch light/dark theme">
+          <svg id="icon-sun" class="hidden" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M12.4 3.6l-1.05 1.05M4.65 11.35L3.6 12.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+          </svg>
+          <svg id="icon-moon" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M12.75 9.9A5.25 5.25 0 0 1 6.1 3.25a5.5 5.5 0 1 0 6.65 6.65z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="studio-body">
+      <aside class="control-rail" aria-label="Cartography controls">
+        <div class="rail-scroll">
+          <!-- 01 / SOURCE -->
+          <section class="rail-sec">
+            <div class="sec-head">
+              <h2 class="sec-title">01 / SOURCE</h2>
+              <span class="field-hint" id="projectTitleHint">No PDF</span>
+            </div>
+            <div class="field-stack">
+              <input type="file" id="fileInput" accept=".pdf" class="hidden" />
+              <button type="button" class="drop-zone" id="uploadBtn">
+                <span class="drop-copy">
+                  <span class="drop-tag">PDF INPUT</span>
+                  <span class="drop-label" id="dropLabel">Load or drop adventure PDF</span>
+                  <span class="drop-hint" id="dropHint">Offline processing · 127.0.0.1</span>
+                </span>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="color:var(--ink-3);flex-shrink:0;">
+                  <path d="M8 10.5V3m0 0L5.25 5.75M8 3l2.75 2.75M2.5 11.25v1.5A1.25 1.25 0 0 0 3.75 14h8.5a1.25 1.25 0 0 0 1.25-1.25v-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+
+              <div class="field">
+                <label class="field-label" for="candidateSelect">Map candidate</label>
+                <div class="select-wrap">
+                  <select id="candidateSelect" class="custom-select custom-select-mono">
+                    <option value="">Awaiting PDF...</option>
+                  </select>
+                  <svg class="select-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M4.25 6.25L8 10l3.75-3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 02 / WALL TRACE & GRID -->
+          <section class="rail-sec">
+            <div class="sec-head">
+              <h2 class="sec-title">02 / WALL TRACE &amp; GRID</h2>
+              <button type="button" class="bar-btn" id="retraceBtn" style="height:24px;padding:0 8px;font-size:11px;">Re-Trace Walls</button>
+            </div>
+            <div class="field-stack">
+              <div class="field-grid-3">
+                <div class="field">
+                  <label class="field-label" for="gridInput">Grid px</label>
+                  <input type="number" id="gridInput" class="text-input text-input-mono" min="8" max="512" value="64" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="threshInput">Thresh</label>
+                  <input type="number" id="threshInput" class="text-input text-input-mono" min="10" max="245" value="95" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="thickInput">Thick</label>
+                  <input type="number" id="thickInput" class="text-input text-input-mono" min="1" max="20" value="3" />
+                </div>
+              </div>
+
+              <div class="switch-grid">
+                <label class="switch-row" title="Filter thin artistic border hatching">
+                  <span class="switch-title">Hatch Filter</span>
+                  <span class="sw-control">
+                    <input type="checkbox" class="sw-input" id="hatchCheck" checked />
+                    <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                  </span>
+                </label>
+                <label class="switch-row" title="Extract native PDF vector walls when present">
+                  <span class="switch-title">Vector Walls</span>
+                  <span class="sw-control">
+                    <input type="checkbox" class="sw-input" id="vectorCheck" checked />
+                    <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                  </span>
+                </label>
+                <label class="switch-row" title="Run PP-DocLayoutV4 skew correction on scans">
+                  <span class="switch-title">Layout Deform</span>
+                  <span class="sw-control">
+                    <input type="checkbox" class="sw-input" id="deformCheck" />
+                    <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                  </span>
+                </label>
+                <label class="switch-row" title="Snap drawn walls and doors to half-grid lines">
+                  <span class="switch-title">Snap 1/2 Grid</span>
+                  <span class="sw-control">
+                    <input type="checkbox" class="sw-input" id="snapCheck" />
+                    <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                  </span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <!-- 03 / OVERLAYS -->
+          <section class="rail-sec">
+            <div class="sec-head">
+              <h2 class="sec-title">03 / OVERLAYS</h2>
+            </div>
+            <div class="switch-grid">
+              <label class="switch-row">
+                <span class="switch-title">Grid</span>
+                <span class="sw-control">
+                  <input type="checkbox" class="sw-input" id="showGrid" checked />
+                  <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                </span>
+              </label>
+              <label class="switch-row">
+                <span class="switch-title">Regions &amp; Lights</span>
+                <span class="sw-control">
+                  <input type="checkbox" class="sw-input" id="showRegions" checked />
+                  <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                </span>
+              </label>
+              <label class="switch-row">
+                <span class="switch-title">Walls</span>
+                <span class="sw-control">
+                  <input type="checkbox" class="sw-input" id="showWalls" checked />
+                  <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                </span>
+              </label>
+              <label class="switch-row">
+                <span class="switch-title">Doors</span>
+                <span class="sw-control">
+                  <input type="checkbox" class="sw-input" id="showPortals" checked />
+                  <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                </span>
+              </label>
+              <label class="switch-row">
+                <span class="switch-title">Pins</span>
+                <span class="sw-control">
+                  <input type="checkbox" class="sw-input" id="showPins" checked />
+                  <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <!-- 04 / INSPECTOR -->
+          <section class="rail-sec" id="selectionBox">
+            <div class="sec-head">
+              <h2 class="sec-title">04 / INSPECTOR</h2>
+              <button type="button" class="bar-btn" id="deleteSelBtn" style="height:22px;padding:0 7px;font-size:10.5px;">Delete</button>
+            </div>
+            <div class="inspector-box" id="selectionInfo">
+              <span>Select a pin, wall, door, or room key to inspect or edit.</span>
+            </div>
+          </section>
+
+          <!-- 05 / ROOM KEYS -->
+          <section class="rail-sec">
+            <div class="sec-head">
+              <h2 class="sec-title">05 / ROOM KEYS</h2>
+              <span class="status-pill" id="roomCount">0</span>
+            </div>
+            <div class="field-stack">
+              <input id="roomFilterInput" type="search" class="search-input" placeholder="Filter rooms... (press /)" aria-label="Filter room keys" />
+              <div class="rooms-list" id="roomsList"></div>
+            </div>
+          </section>
+
+          <!-- 06 / EXPORTS & FOUNDRY PUSH -->
+          <section class="rail-sec">
+            <div class="sec-head">
+              <h2 class="sec-title">06 / EXPORTS</h2>
+              <span class="field-hint" id="projectMeta">0x0</span>
+            </div>
+            <div class="export-links" id="exportLinks">
+              <a href="/api/download/player_map" target="_blank"><span>player_map.png</span><span aria-hidden="true">&darr;</span></a>
+              <a href="/api/download/dd2vtt" target="_blank"><span>map.dd2vtt</span><span aria-hidden="true">&darr;</span></a>
+              <a href="/api/download/foundry" target="_blank"><span>foundry_module.zip</span><span aria-hidden="true">&darr;</span></a>
+              <a href="/api/download/obsidian" target="_blank"><span>obsidian_vault.zip</span><span aria-hidden="true">&darr;</span></a>
+              <a href="/api/download/pins" target="_blank"><span>pins.json</span><span aria-hidden="true">&darr;</span></a>
+              <a href="/api/download/topology" target="_blank"><span>topology.json</span><span aria-hidden="true">&darr;</span></a>
+            </div>
+          </section>
+
+          <section class="rail-sec">
+            <details class="adv-drawer" id="foundryPushDetails">
+              <summary id="foundryPushHeading">
+                <span class="sec-title">07 / FOUNDRY V14 PUSH</span>
+                <svg class="adv-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M4.25 6.25L8 10l3.75-3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </summary>
+              <form class="adv-body" id="foundryPushForm" action="/api/foundry/push" method="POST" aria-labelledby="foundryPushHeading">
+                <div class="field">
+                  <label class="field-label" for="foundryBaseUrl">Base URL</label>
+                  <input id="foundryBaseUrl" name="base_url" type="url" class="text-input text-input-mono" placeholder="http://127.0.0.1:30000" autocorrect="off" autocapitalize="none" spellcheck="false" required />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="foundryApiKey">API Token</label>
+                  <input id="foundryApiKey" name="api_key" type="password" class="text-input text-input-mono" autocomplete="off" placeholder="Optional bearer token" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="foundryWorldId">World ID</label>
+                  <input id="foundryWorldId" name="world_id" type="text" class="text-input text-input-mono" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Optional world ID" />
+                </div>
+                <label class="switch-row">
+                  <span class="switch-copy">
+                    <span class="switch-title">Dry Run</span>
+                    <span class="switch-sub">Validate bundle without network calls</span>
+                  </span>
+                  <span class="sw-control">
+                    <input id="foundryDryRun" name="dry_run" type="checkbox" class="sw-input" checked />
+                    <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+                  </span>
+                </label>
+                <button type="submit" class="bar-btn bar-btn-primary" id="foundryPushBtn" style="width:100%;">Push to Foundry</button>
+                <div id="foundryPushResult" class="inline-alert" role="status" aria-live="polite"></div>
+              </form>
+            </details>
+          </section>
+        </div>
+
+        <div class="rail-footer">
+          <button type="button" class="cta-btn" id="exportBtn" title="Save edits and export all artifacts (Ctrl+Enter)" disabled>Save &amp; Export</button>
+          <div class="rail-caption">
+            <span>Booyaka101 · 100% local</span>
+            <span id="runHint">Load PDF to enable</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="studio-stage" aria-label="DelveForge stage">
+        <!-- View 1: Map Studio -->
+        <section id="stage-workbench" class="stage-view">
+          <div class="metric-bar" aria-label="Map telemetry ledger">
+            <span class="metric-seg"><span class="metric-k">MAP</span><span class="metric-v" id="mDims">-</span></span>
+            <span class="metric-seg"><span class="metric-k">GRID</span><span class="metric-v" id="mGrid">-</span></span>
+            <span class="metric-seg"><span class="metric-k">WALLS</span><span class="metric-v info" id="mWalls">0</span></span>
+            <span class="metric-seg"><span class="metric-k">DOORS</span><span class="metric-v ochre" id="mDoors">0</span></span>
+            <span class="metric-seg"><span class="metric-k">REGIONS</span><span class="metric-v" id="mRegions">0</span></span>
+            <span class="metric-seg"><span class="metric-k">LIGHTS</span><span class="metric-v ok" id="mLights">0</span></span>
+            <span class="metric-seg"><span class="metric-k">SOURCE</span><span class="metric-v" id="mSource">-</span></span>
+            <span class="metric-seg"><span class="metric-k">INPAINT</span><span class="metric-v" id="mInpaint">-</span></span>
+          </div>
+
+          <div class="tool-strip" role="toolbar" aria-label="Canvas tools">
+            <div class="seg-bar" role="group" aria-label="Editing mode">
+              <button type="button" class="seg-opt active" data-tool="select" title="Select and drag pins, walls, or doors">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.25 2.5l9.5 5.2-4.1.95-1.5 4.1-3.9-10.25z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+                Select
+              </button>
+              <button type="button" class="seg-opt" data-tool="pin" title="Place a room, secret, or trap pin">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 14s4.5-4.1 4.5-7.25a4.5 4.5 0 1 0-9 0C3.5 9.9 8 14 8 14z" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="6.75" r="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+                Pin
+              </button>
+              <button type="button" class="seg-opt" data-tool="wall" title="Draw line-of-sight wall segment">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 13L13.5 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="3" cy="12.5" r="1.2" fill="currentColor"/><circle cx="13" cy="3.5" r="1.2" fill="currentColor"/></svg>
+                Wall
+              </button>
+              <button type="button" class="seg-opt" data-tool="portal" title="Draw door or secret portal">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3.5" y="2" width="9" height="12" rx="1" stroke="currentColor" stroke-width="1.4"/><circle cx="10" cy="8.25" r="0.9" fill="currentColor"/></svg>
+                Door
+              </button>
+              <button type="button" class="seg-opt" data-tool="eraser" title="Drag box to erase stray wall or border segments">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="1" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"/></svg>
+                Eraser
+              </button>
+              <button type="button" class="seg-opt" data-tool="scrub" title="Paint over missed labels to inpaint player_map.png">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="4.5" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 8h5M8 5.5v5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                Scrub
+              </button>
+            </div>
+
+            <div class="tool-sep"></div>
+
+            <label class="inline-num-ctl" for="brushInput">
+              Brush
+              <input type="number" id="brushInput" min="4" max="80" value="16" />
+              <span>px</span>
+            </label>
+
+            <div class="tool-sep"></div>
+
+            <button type="button" class="bar-btn" id="undoBtn" title="Undo last geometry edit (Ctrl+Z)">Undo</button>
+            <button type="button" class="bar-btn" id="undoScrubBtn" disabled title="Restore player_map.png before last scrub">Undo Scrub</button>
+            <button type="button" class="bar-btn" id="fitBtn" title="Fit map inside viewport">Fit View</button>
+          </div>
+
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="mapCanvas"></canvas>
+
+            <div class="slider-badge hidden" id="sliderBadge">
+              <span class="slider-lbl-dm">DM Map</span>
+              <input type="range" id="splitSlider" min="0" max="100" value="50" aria-label="DM and Player map comparison split" />
+              <span class="slider-lbl-pl">Player Map</span>
+            </div>
+
+            <div class="empty-state stage-dots" id="emptyState">
+              <div class="idle-wrap">
+                <div class="idle-hero">
+                  <div class="idle-eyebrow">Local Dungeon Cartography Instrument</div>
+                  <h1>Convert a dungeon PDF into spoiler-free maps, walls, and VTT modules locally.</h1>
+                  <p>Drop a tabletop RPG adventure PDF onto this stage or choose a file to scrub room labels, extract vector walls, build room topology, and export Foundry VTT, UVTT, and Obsidian bundles.</p>
+                  <button type="button" class="cta-btn" id="emptyLoadBtn" style="width:auto;padding:9px 18px;">Choose Adventure PDF</button>
+                </div>
+
+                <div class="pipe-strip" aria-label="Pipeline stages">
+                  <div class="pipe-node"><span class="pipe-num">01</span><span class="pipe-name">Ingest</span><span class="pipe-desc">Raster &amp; vectors</span></div>
+                  <div class="pipe-node"><span class="pipe-num">02</span><span class="pipe-name">Parse</span><span class="pipe-desc">OCR &amp; room keys</span></div>
+                  <div class="pipe-node"><span class="pipe-num">03</span><span class="pipe-name">Scrub</span><span class="pipe-desc">LaMa / Telea</span></div>
+                  <div class="pipe-node"><span class="pipe-num">04</span><span class="pipe-name">Topology</span><span class="pipe-desc">Regions &amp; lights</span></div>
+                  <div class="pipe-node"><span class="pipe-num">05</span><span class="pipe-name">Export</span><span class="pipe-desc">VTT &amp; Obsidian</span></div>
+                </div>
+
+                <div class="spec-table" aria-label="Workbench specifications">
+                  <div class="spec-cell"><span class="spec-k">Loopback Only</span><span class="spec-v">127.0.0.1 · zero cloud upload</span></div>
+                  <div class="spec-cell"><span class="spec-k">Theme Synced</span><span class="spec-v">booyaka:theme + postMessage</span></div>
+                  <div class="spec-cell"><span class="spec-k">Zero CDN</span><span class="spec-v">Christo Bosch / Booyaka101</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 2: Topology & Exports -->
+        <section id="stage-artifacts" class="stage-view stage-artifacts stage-dots hidden" aria-label="Topology and exports">
+          <div class="artifacts-wrap">
+            <div class="card">
+              <div class="sec-head">
+                <h2 class="sec-title">01 / EXPORT BUNDLES</h2>
+                <span class="field-hint" id="artifactStatus">Load a PDF to generate artifacts</span>
+              </div>
+              <div class="artifact-grid">
+                <a class="artifact-card" href="/api/download/player_map" target="_blank">
+                  <span class="artifact-name">player_map.png</span>
+                  <span class="artifact-desc">Spoiler-free player battlemap with room, secret, and trap labels scrubbed.</span>
+                </a>
+                <a class="artifact-card" href="/api/download/dd2vtt" target="_blank">
+                  <span class="artifact-name">map.dd2vtt</span>
+                  <span class="artifact-desc">Universal VTT file with grid, walls, portals, and extracted lights.</span>
+                </a>
+                <a class="artifact-card" href="/api/download/foundry" target="_blank">
+                  <span class="artifact-name">foundry_module.zip</span>
+                  <span class="artifact-desc">Foundry VTT v11-v14 module with scenes, journals, regions, and lights.</span>
+                </a>
+                <a class="artifact-card" href="/api/download/obsidian" target="_blank">
+                  <span class="artifact-name">obsidian_vault.zip</span>
+                  <span class="artifact-desc">Markdown vault with read-aloud callouts, adjacent wikilinks, and traps.</span>
+                </a>
+                <a class="artifact-card" href="/api/download/pins" target="_blank">
+                  <span class="artifact-name">pins.json</span>
+                  <span class="artifact-desc">Detected and edited map pins linked to room journal entries.</span>
+                </a>
+                <a class="artifact-card" href="/api/download/topology" target="_blank">
+                  <span class="artifact-name">topology.json</span>
+                  <span class="artifact-desc">Planar room polygons, adjacency links, locks, lights, and trap metadata.</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="sec-head">
+                <h2 class="sec-title">02 / ROOM TOPOLOGY LEDGER</h2>
+                <span class="status-pill" id="topoPolyCount">0 polygons</span>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="topo-table">
+                  <thead>
+                    <tr>
+                      <th>Room</th>
+                      <th>Adjacent</th>
+                      <th>Lights</th>
+                      <th>Traps</th>
+                      <th>Entry</th>
+                      <th>Area (px&sup2;)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="topoTableBody">
+                    <tr><td colspan="6" style="color:var(--ink-3);">Load a PDF to inspect planar room polygons.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="stage-footer">
+          <span id="statusText">Ready</span>
+          <span id="coordText">0, 0 · 100%</span>
+        </footer>
+      </main>
+    </div>
   </div>
 
-  <div class="canvas-wrap" id="canvasWrap">
-    <canvas id="mapCanvas"></canvas>
-    <div class="slider-badge">
-      <span style="color:#ff9d76">DM Map</span>
-      <input type="range" id="splitSlider" min="0" max="100" value="50" />
-      <span style="color:#7ce3a6">Player Map</span>
+  <!-- Slide-Over Environment Diagnostics Drawer -->
+  <div class="drawer-scrim hidden" id="drawer-scrim"></div>
+  <aside class="slide-drawer" id="env-drawer" role="dialog" aria-modal="true" aria-label="Environment diagnostics" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Environment Diagnostics</h2>
+      <button type="button" class="icon-btn" id="env-close" aria-label="Close environment drawer">&times;</button>
     </div>
-    <div class="empty-state" id="emptyState">
-      <div class="empty-box">
-        <div style="font-size:16px;font-weight:700;margin-bottom:6px;">No Adventure Loaded</div>
-        <div style="color:var(--muted);margin-bottom:16px;">Load or drag-and-drop a third-party RPG dungeon PDF to scrub player labels, trace walls, and export Foundry VTT, .dd2vtt, and Obsidian.</div>
-        <button class="btn primary" id="emptyLoadBtn">Choose Adventure PDF</button>
-      </div>
+    <div class="drawer-summary">
+      <div class="drawer-stat"><span class="drawer-stat-k">Accelerator</span><span class="drawer-stat-v" id="envAccel">Checking...</span></div>
+      <div class="drawer-stat"><span class="drawer-stat-k">Version</span><span class="drawer-stat-v" id="envVersion">v1.3.0</span></div>
     </div>
-  </div>
-
-  <aside>
-    <div class="side-section">
-      <div class="side-title">
-        <span>Exports</span>
-        <span id="projectMeta" style="font-weight:400;text-transform:none;"></span>
-      </div>
-      <div class="export-links" id="exportLinks">
-        <a href="/api/download/player_map" target="_blank">player_map.png</a>
-        <a href="/api/download/dd2vtt" target="_blank">map.dd2vtt</a>
-        <a href="/api/download/foundry" target="_blank">foundry_module.zip</a>
-        <a href="/api/download/obsidian" target="_blank">obsidian_vault.zip</a>
-        <a href="/api/download/pins" target="_blank">pins.json</a>
-        <a href="/api/download/topology" target="_blank">topology.json</a>
-      </div>
+    <div class="drawer-body">
+      <div class="inline-alert ok" id="envHealthNote">Connected to local loopback workbench.</div>
+      <pre class="code-pre" id="envDetails">DelveForge Workbench (Booyaka Design System v3)
+Author: Christo Bosch / Booyaka101
+Runtime: offline-first, zero CDN
+Theme key: localStorage["booyaka:theme"]</pre>
     </div>
-    <div class="side-section">
-      <details class="foundry-panel" id="foundryPushDetails">
-        <summary id="foundryPushHeading">Foundry v14 Push</summary>
-        <form class="foundry-form" id="foundryPushForm" action="/api/foundry/push" method="POST" aria-labelledby="foundryPushHeading">
-          <div class="foundry-field">
-            <label for="foundryBaseUrl">Base URL</label>
-            <input id="foundryBaseUrl" name="base_url" type="url" placeholder="http://127.0.0.1:30000" autocorrect="off" autocapitalize="none" spellcheck="false" required />
-          </div>
-          <div class="foundry-field">
-            <label for="foundryApiKey">API Token</label>
-            <input id="foundryApiKey" name="api_key" type="password" autocomplete="off" placeholder="Optional bearer token" />
-          </div>
-          <div class="foundry-field">
-            <label for="foundryWorldId">World ID</label>
-            <input id="foundryWorldId" name="world_id" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Optional world ID" />
-          </div>
-          <div class="foundry-check">
-            <input id="foundryDryRun" name="dry_run" type="checkbox" checked />
-            <label for="foundryDryRun">Dry Run (validate only)</label>
-          </div>
-          <button type="submit" class="btn primary" id="foundryPushBtn">Push to Foundry</button>
-          <div id="foundryPushResult" class="push-status" role="status" aria-live="polite"></div>
-        </form>
-      </details>
-    </div>
-    <div class="side-section" id="selectionBox">
-      <div class="side-title">Inspector</div>
-      <div id="selectionInfo" style="color:var(--muted);">Click a pin, wall, or room key to inspect or edit.</div>
-    </div>
-    <div class="side-title" style="padding:10px 12px 2px 12px;margin:0;gap:6px;">
-      <span>Room Keys</span>
-      <input id="roomFilterInput" type="search" placeholder="Filter..." style="flex:1;min-width:60px;background:#232c39;color:var(--text);border:1px solid var(--border);border-radius:4px;padding:2px 6px;font-size:11px;" />
-      <span id="roomCount">0</span>
-    </div>
-    <div class="rooms-list" id="roomsList"></div>
   </aside>
 
-  <footer>
-    <span id="statusText">Ready</span>
-    <span id="coordText">0, 0</span>
-  </footer>
-</div>
+  <!-- Keyboard Shortcuts Popover -->
+  <div class="shortcuts-popover hidden" id="shortcuts-popover" role="dialog" aria-label="Keyboard shortcuts">
+    <h2><span>Shortcuts</span><button type="button" class="icon-btn" id="shortcuts-close" aria-label="Close shortcuts">&times;</button></h2>
+    <div class="shortcut-row"><span>Save &amp; export artifacts</span><kbd>Ctrl+Enter</kbd></div>
+    <div class="shortcut-row"><span>Filter room keys</span><kbd>/</kbd></div>
+    <div class="shortcut-row"><span>Undo geometry edit</span><kbd>Ctrl+Z</kbd></div>
+    <div class="shortcut-row"><span>Delete selected item</span><kbd>Del</kbd></div>
+    <div class="shortcut-row"><span>Toggle shortcuts</span><kbd>?</kbd></div>
+    <div class="shortcut-row"><span>Close drawers &amp; popovers</span><kbd>Esc</kbd></div>
+  </div>
 
 <script>
+"use strict";
+
+// --------------------------------------------------------------------------
+// Theme Sync (booyaka:theme + prefers-color-scheme + ?embed=1 + postMessage)
+// --------------------------------------------------------------------------
+(function initEmbedAndTheme() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("embed") === "1") {
+    document.documentElement.dataset.embed = "1";
+  }
+
+  function readStorage(k) {
+    try { return window.localStorage.getItem(k); } catch { return null; }
+  }
+  const saved = readStorage("booyaka:theme");
+  if (saved === "dark" || saved === "light") {
+    document.documentElement.dataset.theme = saved;
+  }
+})();
+
+const themeBtn = document.getElementById("theme-toggle");
+const iconSun = document.getElementById("icon-sun");
+const iconMoon = document.getElementById("icon-moon");
+
+function currentTheme() {
+  const t = document.documentElement.dataset.theme;
+  if (t === "dark" || t === "light") return t;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function writeStorage(k, v) {
+  try { window.localStorage.setItem(k, v); } catch { /* ignore */ }
+}
+
+function broadcastTheme(theme) {
+  document.querySelectorAll("iframe").forEach((frame) => {
+    if (frame.contentWindow) {
+      try {
+        frame.contentWindow.postMessage({ type: "booyaka:theme", theme }, window.location.origin);
+      } catch { /* ignore */ }
+    }
+  });
+}
+
+function getCanvasPalette() {
+  const dark = currentTheme() === "dark";
+  return dark ? {
+    accent: "#f06a43",
+    accentInk: "#ffb39b",
+    accentFill: "rgba(240, 106, 67, 0.22)",
+    accentStroke: "rgba(240, 106, 67, 0.88)",
+    scrubFill: "rgba(240, 106, 67, 0.42)",
+    wall: "#60a5fa",
+    door: "#f06a43",
+    secret: "#fbbf24",
+    pinRoom: "#fbbf24",
+    pinSecret: "#34d399",
+    pinTrap: "#f87171",
+    crimson: "#f87171",
+    crimsonFill: "rgba(248, 113, 113, 0.22)",
+    regionFill: "rgba(96, 165, 250, 0.14)",
+    regionStroke: "rgba(96, 165, 250, 0.62)",
+    regionMutedFill: "rgba(161, 161, 170, 0.09)",
+    selStroke: "#f4f4f6",
+    glyphStroke: "#0c0c0d",
+    badgeBg: "rgba(19, 19, 21, 0.88)",
+    badgeBorder: "rgba(255, 255, 255, 0.16)",
+    playerInk: "#a7f3d0",
+  } : {
+    accent: "#d94e2a",
+    accentInk: "#9f3216",
+    accentFill: "rgba(217, 78, 42, 0.18)",
+    accentStroke: "rgba(217, 78, 42, 0.88)",
+    scrubFill: "rgba(217, 78, 42, 0.36)",
+    wall: "#0369a1",
+    door: "#d94e2a",
+    secret: "#b45309",
+    pinRoom: "#f59e0b",
+    pinSecret: "#15803d",
+    pinTrap: "#dc2626",
+    crimson: "#dc2626",
+    crimsonFill: "rgba(220, 38, 38, 0.18)",
+    regionFill: "rgba(3, 105, 161, 0.12)",
+    regionStroke: "rgba(3, 105, 161, 0.58)",
+    regionMutedFill: "rgba(113, 113, 122, 0.08)",
+    selStroke: "#111113",
+    glyphStroke: "#111113",
+    badgeBg: "rgba(255, 255, 255, 0.92)",
+    badgeBorder: "rgba(15, 15, 20, 0.16)",
+    playerInk: "#14532d",
+  };
+}
+
+function syncThemeUI() {
+  const dark = currentTheme() === "dark";
+  if (iconSun) iconSun.classList.toggle("hidden", !dark);
+  if (iconMoon) iconMoon.classList.toggle("hidden", dark);
+  if (themeBtn) themeBtn.title = dark ? "Switch to Pure Paper (light)" : "Switch to Crisp Obsidian (dark)";
+  if (typeof render === "function") render();
+}
+
+if (themeBtn) {
+  themeBtn.addEventListener("click", () => {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    writeStorage("booyaka:theme", next);
+    syncThemeUI();
+    broadcastTheme(next);
+  });
+}
+
+window.addEventListener("message", (ev) => {
+  if (ev.origin !== window.location.origin) return;
+  if (ev.data && ev.data.type === "booyaka:theme" && (ev.data.theme === "light" || ev.data.theme === "dark")) {
+    document.documentElement.dataset.theme = ev.data.theme;
+    writeStorage("booyaka:theme", ev.data.theme);
+    syncThemeUI();
+  }
+});
+
+if (window.matchMedia) {
+  const mql = window.matchMedia("(prefers-color-scheme: dark)");
+  const onSchemeChange = () => {
+    if (!document.documentElement.dataset.theme) syncThemeUI();
+  };
+  if (mql.addEventListener) mql.addEventListener("change", onSchemeChange);
+}
+
+// --------------------------------------------------------------------------
+// Stage Tabs, Environment Drawer & Shortcuts Popover
+// --------------------------------------------------------------------------
+document.querySelectorAll("[data-stage-tab]").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const target = tab.dataset.stageTab;
+    document.querySelectorAll("[data-stage-tab]").forEach((t) => {
+      const on = t === tab;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", String(on));
+    });
+    document.getElementById("stage-workbench").classList.toggle("hidden", target !== "workbench");
+    document.getElementById("stage-artifacts").classList.toggle("hidden", target !== "artifacts");
+    if (target === "workbench") resizeCanvas();
+  });
+});
+
+const drawerScrim = document.getElementById("drawer-scrim");
+const envDrawer = document.getElementById("env-drawer");
+function openDrawer() {
+  drawerScrim.classList.remove("hidden");
+  envDrawer.classList.add("open");
+  envDrawer.setAttribute("aria-hidden", "false");
+}
+function closeDrawer() {
+  drawerScrim.classList.add("hidden");
+  envDrawer.classList.remove("open");
+  envDrawer.setAttribute("aria-hidden", "true");
+}
+document.getElementById("env-toggle").addEventListener("click", openDrawer);
+document.getElementById("env-close").addEventListener("click", closeDrawer);
+drawerScrim.addEventListener("click", closeDrawer);
+
+const shortcutsPop = document.getElementById("shortcuts-popover");
+function toggleShortcuts(force) {
+  const next = typeof force === "boolean" ? force : shortcutsPop.classList.contains("hidden");
+  shortcutsPop.classList.toggle("hidden", !next);
+}
+document.getElementById("shortcuts-toggle").addEventListener("click", () => toggleShortcuts());
+document.getElementById("shortcuts-close").addEventListener("click", () => toggleShortcuts(false));
+
+// --------------------------------------------------------------------------
+// Core DelveForge Workbench State & Canvas Logic
+// --------------------------------------------------------------------------
 const canvas = document.getElementById("mapCanvas");
 const ctx = canvas.getContext("2d");
 const wrap = document.getElementById("canvasWrap");
 const emptyState = document.getElementById("emptyState");
+const sliderBadge = document.getElementById("sliderBadge");
 const splitSlider = document.getElementById("splitSlider");
 const statusText = document.getElementById("statusText");
 const coordText = document.getElementById("coordText");
@@ -463,16 +2187,31 @@ const state = {
   zoom: 1,
   panX: 20,
   panY: 20,
-  selected: null, // {kind: "pin"|"wall"|"portal"|"room", index: number, endpoint?: 0|1}
+  selected: null,
   selectedRoomId: null,
   drag: null,
   history: [],
   eraseRects: [],
+  lastCoord: { x: 0, y: 0 },
 };
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 function setStatus(msg, isError = false) {
   statusText.textContent = msg;
-  statusText.style.color = isError ? "var(--err)" : "var(--muted)";
+  statusText.classList.toggle("is-err", Boolean(isError));
+}
+
+function updateCoordReadout() {
+  const pct = Math.round(state.zoom * 100);
+  coordText.textContent = `${Math.round(state.lastCoord.x)}, ${Math.round(state.lastCoord.y)} · ${pct}%`;
 }
 
 function pushHistory() {
@@ -522,6 +2261,7 @@ function fitView() {
   state.zoom = Math.max(0.1, scale);
   state.panX = (cw - iw * state.zoom) * 0.5;
   state.panY = (ch - ih * state.zoom) * 0.5;
+  updateCoordReadout();
   render();
 }
 
@@ -566,6 +2306,54 @@ function loadImages(dmUrl, playerUrl, preserveView = false) {
   });
 }
 
+function updateTelemetryLedger(d) {
+  if (!d) return;
+  const polys = d.room_polygons || [];
+  const lightCount = polys.reduce((acc, rp) => acc + ((rp.lights || []).length), 0);
+  const wallSource = d.wall_source || "raster";
+  const inpaintMethod = d.inpaint_method || "-";
+  const ppg = d.grid?.pixels_per_grid ?? 64;
+
+  document.getElementById("mDims").textContent = `${d.width}x${d.height}`;
+  document.getElementById("mGrid").textContent = `${ppg}px`;
+  document.getElementById("mWalls").textContent = String((d.walls || []).length);
+  document.getElementById("mDoors").textContent = String((d.portals || []).length);
+  document.getElementById("mRegions").textContent = String(polys.length);
+  document.getElementById("mLights").textContent = String(lightCount);
+  document.getElementById("mSource").textContent = wallSource;
+  document.getElementById("mInpaint").textContent = inpaintMethod;
+
+  const metaEl = document.getElementById("projectMeta");
+  metaEl.textContent = `${d.width}x${d.height} · ${d.walls.length}w/${d.portals.length}d · ${polys.length}r/${lightCount}L`;
+  metaEl.title = `Dimensions · walls / doors · room regions / lights · wall source (${wallSource})`;
+
+  document.getElementById("artifactStatus").textContent = `${d.title || "Adventure"} · ${polys.length} polygons · ${lightCount} lights`;
+  document.getElementById("topoPolyCount").textContent = `${polys.length} polygons`;
+  const tbody = document.getElementById("topoTableBody");
+  if (!polys.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:var(--ink-3);">No closed room polygons detected yet.</td></tr>';
+  } else {
+    tbody.innerHTML = polys.map((rp) => {
+      const rid = rp.room_id || rp.polygon_id;
+      const adj = (rp.adjacent_room_ids || []).join(", ") || "-";
+      const lights = (rp.lights || []).length;
+      const traps = (rp.traps || []).length;
+      const lockBadge = rp.locked
+        ? `<span class="status-pill warn">Locked${rp.lock_dc ? ` DC ${rp.lock_dc}` : ""}</span>`
+        : '<span class="status-pill ok">Open</span>';
+      const area = Math.round(rp.area_px || 0).toLocaleString();
+      return `<tr>
+        <td class="mono"><strong>${escapeHtml(rid)}</strong></td>
+        <td class="mono">${escapeHtml(adj)}</td>
+        <td class="mono">${lights}</td>
+        <td class="mono">${traps}</td>
+        <td>${lockBadge}</td>
+        <td class="mono">${area}</td>
+      </tr>`;
+    }).join("");
+  }
+}
+
 function hydrateControls() {
   const d = state.data;
   if (!d) return;
@@ -574,7 +2362,7 @@ function hydrateControls() {
   (d.candidates || []).forEach((c) => {
     const opt = document.createElement("option");
     opt.value = c.candidate_id;
-    opt.textContent = `${c.candidate_id} (${c.width}x${c.height}, score ${c.score.toFixed(2)})`;
+    opt.textContent = `${c.candidate_id} (${c.width}x${c.height}, ${c.score.toFixed(2)})`;
     if (c.candidate_id === d.selected_candidate) opt.selected = true;
     candSel.appendChild(opt);
   });
@@ -585,20 +2373,29 @@ function hydrateControls() {
   document.getElementById("deformCheck").checked = d.params?.use_layout_deform ?? false;
   document.getElementById("vectorCheck").checked = d.params?.use_vector_walls ?? true;
   document.getElementById("undoScrubBtn").disabled = !(d.scrub_undo_depth > 0);
+  document.getElementById("exportBtn").disabled = false;
+  document.getElementById("runHint").textContent = "Ready (Ctrl+Enter)";
+
+  const title = d.title || "Loaded PDF";
+  document.getElementById("projectTitleHint").textContent = title.length > 20 ? title.slice(0, 19) + "..." : title;
+  const uploadBtn = document.getElementById("uploadBtn");
+  uploadBtn.classList.add("has-files");
+  document.getElementById("dropLabel").textContent = title;
+  document.getElementById("dropHint").textContent = `${d.width}x${d.height} · ${(d.rooms || []).length} rooms · click to replace`;
+
   state.eraseRects = d.params?.erase_rects || [];
-  const polys = d.room_polygons || [];
-  const lightCount = polys.reduce((acc, rp) => acc + ((rp.lights || []).length), 0);
-  const wallSource = d.wall_source || "raster";
-  const metaEl = document.getElementById("projectMeta");
-  metaEl.textContent = `${d.width}x${d.height} · ${d.walls.length}w / ${d.portals.length}d · ${polys.length}r / ${lightCount}L · ${wallSource}`;
-  metaEl.title = "Dimensions · walls / doors · room regions / lights · wall source";
+  document.getElementById("tabRoomCount").textContent = String((d.rooms || []).length);
+  updateTelemetryLedger(d);
 }
 
 function renderRooms() {
   const list = document.getElementById("roomsList");
   list.innerHTML = "";
   const d = state.data;
-  if (!d) return;
+  if (!d) {
+    list.innerHTML = '<div class="field-hint" style="padding:4px 0;">Load a PDF to inspect room keys.</div>';
+    return;
+  }
   const pinnedRooms = new Set((d.pins || []).map((p) => (p.room_id || "").toUpperCase()));
   const query = (document.getElementById("roomFilterInput")?.value || "").trim().toLowerCase();
   const visibleRooms = (d.rooms || []).filter((r) => {
@@ -608,27 +2405,30 @@ function renderRooms() {
   });
   document.getElementById("roomCount").textContent = query ? `${visibleRooms.length}/${(d.rooms || []).length}` : String((d.rooms || []).length);
 
+  if (!visibleRooms.length) {
+    list.innerHTML = `<div class="field-hint" style="padding:4px 0;">${query ? "No matching room keys." : "No room keys parsed."}</div>`;
+    return;
+  }
+
   visibleRooms.forEach((r) => {
-    const card = document.createElement("div");
-    card.className = "room-card" + (state.selectedRoomId === r.room_id ? " selected" : "");
     const hasPin = pinnedRooms.has((r.room_id || "").toUpperCase());
+    const card = document.createElement("div");
+    card.className = "room-card" + (hasPin ? " is-pinned" : "") + (state.selectedRoomId === r.room_id ? " selected" : "");
     const raHtml = (r.read_aloud || []).slice(0, 1).map((t) => `<div class="read-aloud">${escapeHtml(t)}</div>`).join("");
     const bodyText = (r.body || []).join(" ");
-    const tblBadge = (r.statblocks || []).length ? `<span class="room-badge">${r.statblocks.length} tbl</span>` : "";
+    const tblBadge = (r.statblocks || []).length ? `<span class="status-pill">${r.statblocks.length} tbl</span>` : "";
     card.innerHTML = `
       <div class="room-head">
         <span>${escapeHtml(r.heading)}</span>
-        <span style="display:flex;gap:4px;align-items:center;">${tblBadge}<span class="room-badge ${hasPin ? "pinned" : ""}">${hasPin ? "Pinned" : "Unpinned"}</span></span>
+        <span class="room-badges">${tblBadge}<span class="status-pill ${hasPin ? "ok" : ""}">${hasPin ? "Pinned" : "Unpinned"}</span></span>
       </div>
       ${raHtml}
-      <div class="room-body">${escapeHtml(state.selectedRoomId === r.room_id ? bodyText : bodyText.slice(0, 180))}</div>
+      <div class="room-body">${escapeHtml(state.selectedRoomId === r.room_id ? bodyText : bodyText.slice(0, 160))}</div>
     `;
     card.addEventListener("click", () => {
       state.selectedRoomId = r.room_id;
       const pinIdx = (d.pins || []).findIndex((p) => (p.room_id || "").toUpperCase() === r.room_id.toUpperCase());
-      if (pinIdx >= 0) {
-        state.selected = { kind: "pin", index: pinIdx };
-      }
+      if (pinIdx >= 0) state.selected = { kind: "pin", index: pinIdx };
       renderRooms();
       updateInspector();
       render();
@@ -637,14 +2437,10 @@ function renderRooms() {
   });
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
 function updateInspector() {
   const box = document.getElementById("selectionInfo");
   if (!state.data || !state.selected) {
-    box.textContent = "Click a pin, wall, or room key to inspect or edit.";
+    box.innerHTML = "<span>Select a pin, wall, door, or room key to inspect or edit.</span>";
     return;
   }
   const { kind, index } = state.selected;
@@ -659,12 +2455,39 @@ function updateInspector() {
         })
       )
       .join("");
-    box.innerHTML = `<div><b>Pin ${escapeHtml(p.label)}</b> · Coords (${p.x.toFixed(1)}, ${p.y.toFixed(1)})</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
-        <label class="ctl">Label <input id="pinLabelInput" type="text" value="${escapeHtml(p.label)}" style="width:60px;background:#232c39;color:var(--text);border:1px solid var(--border);border-radius:4px;padding:2px 6px;" /></label>
-        <label class="ctl">Kind <select id="pinKindSel"><option value="room" ${p.kind==="room"?"selected":""}>room</option><option value="secret" ${p.kind==="secret"?"selected":""}>secret</option><option value="trap" ${p.kind==="trap"?"selected":""}>trap</option></select></label>
+    box.innerHTML = `
+      <div class="inspector-head">
+        <strong>Pin ${escapeHtml(p.label)}</strong>
+        <span class="field-hint">${p.x.toFixed(1)}, ${p.y.toFixed(1)}</span>
       </div>
-      <label class="ctl" style="margin-top:6px;display:flex;justify-content:space-between;">Room Key <select id="pinRoomSel" style="max-width:210px;">${roomOptions}</select></label>`;
+      <div class="field-grid-2">
+        <div class="field">
+          <label class="field-label" for="pinLabelInput">Label</label>
+          <input id="pinLabelInput" type="text" class="text-input text-input-mono" value="${escapeHtml(p.label)}" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="pinKindSel">Kind</label>
+          <div class="select-wrap">
+            <select id="pinKindSel" class="custom-select">
+              <option value="room" ${p.kind === "room" ? "selected" : ""}>room</option>
+              <option value="secret" ${p.kind === "secret" ? "selected" : ""}>secret</option>
+              <option value="trap" ${p.kind === "trap" ? "selected" : ""}>trap</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4.25 6.25L8 10l3.75-3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="pinRoomSel">Linked Room Key</label>
+        <div class="select-wrap">
+          <select id="pinRoomSel" class="custom-select">${roomOptions}</select>
+          <svg class="select-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.25 6.25L8 10l3.75-3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>`;
     document.getElementById("pinLabelInput").addEventListener("change", (ev) => {
       pushHistory();
       p.label = ev.target.value.trim() || p.label;
@@ -690,17 +2513,32 @@ function updateInspector() {
   } else if (kind === "wall") {
     const w = state.data.walls[index];
     if (!w) return;
-    box.innerHTML = `<div><b>Wall ${escapeHtml(w.wall_id)}</b></div>
-      <div>(${w.x0.toFixed(1)}, ${w.y0.toFixed(1)}) -> (${w.x1.toFixed(1)}, ${w.y1.toFixed(1)})</div>`;
+    box.innerHTML = `
+      <div class="inspector-head">
+        <strong>Wall ${escapeHtml(w.wall_id)}</strong>
+        <span class="status-pill info">LOS</span>
+      </div>
+      <div class="field-hint">(${w.x0.toFixed(1)}, ${w.y0.toFixed(1)}) -&gt; (${w.x1.toFixed(1)}, ${w.y1.toFixed(1)})</div>`;
   } else if (kind === "portal") {
     const p = state.data.portals[index];
     if (!p) return;
-    box.innerHTML = `<div><b>Door ${escapeHtml(p.portal_id)}</b></div>
-      <div>(${p.x0.toFixed(1)}, ${p.y0.toFixed(1)}) -> (${p.x1.toFixed(1)}, ${p.y1.toFixed(1)})</div>
-      <label class="ctl" style="margin-top:6px;"><input type="checkbox" id="portalSecretCheck" ${p.secret ? "checked" : ""} /> Secret Door</label>`;
+    box.innerHTML = `
+      <div class="inspector-head">
+        <strong>Door ${escapeHtml(p.portal_id)}</strong>
+        <span class="status-pill ${p.secret ? "warn" : "info"}">${p.secret ? "Secret" : "Standard"}</span>
+      </div>
+      <div class="field-hint">(${p.x0.toFixed(1)}, ${p.y0.toFixed(1)}) -&gt; (${p.x1.toFixed(1)}, ${p.y1.toFixed(1)})</div>
+      <label class="switch-row">
+        <span class="switch-title">Secret Door</span>
+        <span class="sw-control">
+          <input type="checkbox" class="sw-input" id="portalSecretCheck" ${p.secret ? "checked" : ""} />
+          <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+        </span>
+      </label>`;
     document.getElementById("portalSecretCheck").addEventListener("change", (ev) => {
       pushHistory();
       p.secret = ev.target.checked;
+      updateInspector();
       render();
       saveState();
     });
@@ -715,13 +2553,14 @@ function hexToRgba(hex, alpha) {
     const b = parseInt(clean.slice(4, 6), 16);
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
-  return `rgba(255, 170, 51, ${alpha})`;
+  return `rgba(240, 106, 67, ${alpha})`;
 }
 
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!state.playerImg && !state.dmImg) return;
 
+  const pal = getCanvasPalette();
   const iw = (state.playerImg || state.dmImg).width;
   const ih = (state.playerImg || state.dmImg).height;
   const splitMapX = iw * state.splitRatio;
@@ -756,7 +2595,7 @@ function render() {
     const p = d.grid.pixels_per_grid;
     const ox = d.grid.offset_x || 0;
     const oy = d.grid.offset_y || 0;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
     ctx.lineWidth = 1 / state.zoom;
     ctx.beginPath();
     for (let x = ox % p; x <= iw; x += p) { ctx.moveTo(x, 0); ctx.lineTo(x, ih); }
@@ -775,9 +2614,7 @@ function render() {
         for (let i = 1; i < verts.length; i++) polyPath.lineTo(verts[i][0], verts[i][1]);
         polyPath.closePath();
         ctx.save();
-        ctx.fillStyle = isSelRoom
-          ? "rgba(224, 145, 50, 0.22)"
-          : (poly.room_id ? "rgba(79, 142, 247, 0.14)" : "rgba(147, 161, 179, 0.08)");
+        ctx.fillStyle = isSelRoom ? pal.accentFill : (poly.room_id ? pal.regionFill : pal.regionMutedFill);
         ctx.fill(polyPath);
         ctx.save();
         ctx.clip(polyPath);
@@ -793,7 +2630,7 @@ function render() {
           ctx.fill();
         });
         ctx.restore();
-        ctx.strokeStyle = isSelRoom ? "rgba(224, 145, 50, 0.85)" : "rgba(79, 142, 247, 0.55)";
+        ctx.strokeStyle = isSelRoom ? pal.accentStroke : pal.regionStroke;
         ctx.lineWidth = 1.4 / state.zoom;
         ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
         ctx.stroke(polyPath);
@@ -806,7 +2643,7 @@ function render() {
         ctx.fillStyle = hexToRgba(lt.color, 0.95);
         ctx.fill();
         ctx.lineWidth = 1.2 / state.zoom;
-        ctx.strokeStyle = "#11161d";
+        ctx.strokeStyle = pal.glyphStroke;
         ctx.stroke();
       });
       (poly.traps || []).forEach((tr) => {
@@ -817,10 +2654,10 @@ function render() {
         ctx.lineTo(tr.x, tr.y + trR);
         ctx.lineTo(tr.x - trR, tr.y);
         ctx.closePath();
-        ctx.fillStyle = "#ef5753";
+        ctx.fillStyle = pal.crimson;
         ctx.fill();
         ctx.lineWidth = 1.2 / state.zoom;
-        ctx.strokeStyle = "#11161d";
+        ctx.strokeStyle = pal.glyphStroke;
         ctx.stroke();
       });
     });
@@ -829,14 +2666,14 @@ function render() {
   if (d && document.getElementById("showWalls").checked) {
     (d.walls || []).forEach((w, idx) => {
       const isSel = state.selected?.kind === "wall" && state.selected.index === idx;
-      ctx.strokeStyle = isSel ? "#ffffff" : "#39d0ff";
+      ctx.strokeStyle = isSel ? pal.selStroke : pal.wall;
       ctx.lineWidth = (isSel ? 3.5 : 2.2) / state.zoom;
       ctx.beginPath();
       ctx.moveTo(w.x0, w.y0);
       ctx.lineTo(w.x1, w.y1);
       ctx.stroke();
       if (isSel) {
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = pal.selStroke;
         for (const [ex, ey] of [[w.x0, w.y0], [w.x1, w.y1]]) {
           ctx.beginPath();
           ctx.arc(ex, ey, 5 / state.zoom, 0, Math.PI * 2);
@@ -849,12 +2686,15 @@ function render() {
   if (d && document.getElementById("showPortals").checked) {
     (d.portals || []).forEach((p, idx) => {
       const isSel = state.selected?.kind === "portal" && state.selected.index === idx;
-      ctx.strokeStyle = isSel ? "#ffffff" : (p.secret ? "#c678ff" : "#ff6b4a");
-      ctx.lineWidth = (isSel ? 4.0 : 3.0) / state.zoom;
+      ctx.save();
+      ctx.strokeStyle = isSel ? pal.selStroke : (p.secret ? pal.secret : pal.door);
+      ctx.lineWidth = (isSel ? 4.0 : 3.2) / state.zoom;
+      if (p.secret && !isSel) ctx.setLineDash([5 / state.zoom, 4 / state.zoom]);
       ctx.beginPath();
       ctx.moveTo(p.x0, p.y0);
       ctx.lineTo(p.x1, p.y1);
       ctx.stroke();
+      ctx.restore();
     });
   }
 
@@ -864,22 +2704,22 @@ function render() {
       const r = 13 / Math.max(0.6, Math.sqrt(state.zoom));
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = p.kind === "secret" ? "#c678ff" : (p.kind === "trap" ? "#ff6b4a" : "#f5b942");
+      ctx.fillStyle = p.kind === "secret" ? pal.pinSecret : (p.kind === "trap" ? pal.pinTrap : pal.pinRoom);
       ctx.fill();
       ctx.lineWidth = (isSel ? 3.0 : 1.5) / state.zoom;
-      ctx.strokeStyle = isSel ? "#ffffff" : "#11161d";
+      ctx.strokeStyle = isSel ? pal.selStroke : pal.glyphStroke;
       ctx.stroke();
-      ctx.fillStyle = "#11161d";
-      ctx.font = `bold ${Math.round(r * 0.95)}px sans-serif`;
+      ctx.fillStyle = "#0c0c0d";
+      ctx.font = `700 ${Math.round(r * 0.92)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(p.label, p.x, p.y + 0.5);
     });
   }
 
-  // Active drag preview for draw/eraser
+  // Active drag preview for draw/eraser/scrub
   if (state.drag && (state.drag.mode === "draw_wall" || state.drag.mode === "draw_portal")) {
-    ctx.strokeStyle = state.drag.mode === "draw_wall" ? "#39d0ff" : "#ff6b4a";
+    ctx.strokeStyle = state.drag.mode === "draw_wall" ? pal.wall : pal.door;
     ctx.lineWidth = 2.5 / state.zoom;
     ctx.beginPath();
     ctx.moveTo(state.drag.x0, state.drag.y0);
@@ -890,13 +2730,13 @@ function render() {
     const ey = Math.min(state.drag.y0, state.drag.y1);
     const ew = Math.abs(state.drag.x1 - state.drag.x0);
     const eh = Math.abs(state.drag.y1 - state.drag.y0);
-    ctx.fillStyle = "rgba(239, 87, 83, 0.25)";
-    ctx.strokeStyle = "#ef5753";
+    ctx.fillStyle = pal.crimsonFill;
+    ctx.strokeStyle = pal.crimson;
     ctx.lineWidth = 1.5 / state.zoom;
     ctx.fillRect(ex, ey, ew, eh);
     ctx.strokeRect(ex, ey, ew, eh);
   } else if (state.drag && state.drag.mode === "scrub") {
-    ctx.fillStyle = "rgba(214, 112, 214, 0.45)";
+    ctx.fillStyle = pal.scrubFill;
     for (const [sx, sy, sr] of state.drag.strokes) {
       ctx.beginPath();
       ctx.arc(sx, sy, sr, 0, Math.PI * 2);
@@ -907,37 +2747,45 @@ function render() {
 
   // Split divider line and DM / PLAYER indicator badges in screen space
   ctx.save();
-  ctx.strokeStyle = "#e09132";
+  ctx.strokeStyle = pal.accent;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(splitScreenX, 0);
   ctx.lineTo(splitScreenX, canvas.height);
   ctx.stroke();
-  ctx.fillStyle = "#e09132";
+
+  ctx.fillStyle = pal.accent;
   ctx.beginPath();
-  ctx.arc(splitScreenX, 24, 7, 0, Math.PI * 2);
+  ctx.arc(splitScreenX, 24, 6, 0, Math.PI * 2);
   ctx.fill();
-  ctx.font = "bold 10px sans-serif";
+
+  ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
   ctx.textBaseline = "middle";
-  if (splitScreenX > 66) {
-    ctx.fillStyle = "rgba(15, 19, 24, 0.84)";
-    ctx.fillRect(splitScreenX - 60, 14, 50, 20);
-    ctx.fillStyle = "#ff9d76";
-    ctx.textAlign = "center";
-    ctx.fillText("DM MAP", splitScreenX - 35, 24);
+  ctx.textAlign = "center";
+  if (splitScreenX > 72) {
+    ctx.fillStyle = pal.badgeBg;
+    ctx.fillRect(splitScreenX - 64, 14, 54, 20);
+    ctx.strokeStyle = pal.badgeBorder;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(splitScreenX - 64, 14, 54, 20);
+    ctx.fillStyle = pal.accentInk;
+    ctx.fillText("DM MAP", splitScreenX - 37, 24);
   }
-  if (splitScreenX < canvas.width - 76) {
-    ctx.fillStyle = "rgba(15, 19, 24, 0.84)";
-    ctx.fillRect(splitScreenX + 10, 14, 62, 20);
-    ctx.fillStyle = "#7ce3a6";
-    ctx.textAlign = "center";
-    ctx.fillText("PLAYER", splitScreenX + 41, 24);
+  if (splitScreenX < canvas.width - 78) {
+    ctx.fillStyle = pal.badgeBg;
+    ctx.fillRect(splitScreenX + 10, 14, 60, 20);
+    ctx.strokeStyle = pal.badgeBorder;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(splitScreenX + 10, 14, 60, 20);
+    ctx.fillStyle = pal.playerInk;
+    ctx.fillText("PLAYER", splitScreenX + 40, 24);
   }
   ctx.restore();
 }
 
 function pointToSegDist(px, py, x0, y0, x1, y1) {
-  const dx = x1 - x0, dy = y1 - y0;
+  const dx = x1 - x0;
+  const dy = y1 - y0;
   const l2 = dx * dx + dy * dy;
   if (l2 < 1e-6) return Math.hypot(px - x0, py - y0);
   const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2));
@@ -949,9 +2797,7 @@ function hitTest(mx, my) {
   const tol = 14 / state.zoom;
   for (let i = state.data.pins.length - 1; i >= 0; i--) {
     const p = state.data.pins[i];
-    if (Math.hypot(mx - p.x, my - p.y) <= tol) {
-      return { kind: "pin", index: i };
-    }
+    if (Math.hypot(mx - p.x, my - p.y) <= tol) return { kind: "pin", index: i };
   }
   for (let i = state.data.portals.length - 1; i >= 0; i--) {
     const p = state.data.portals[i];
@@ -1049,7 +2895,8 @@ canvas.addEventListener("mousemove", (ev) => {
   const sx = ev.clientX - rect.left;
   const sy = ev.clientY - rect.top;
   const mp = screenToMap(sx, sy);
-  coordText.textContent = `${Math.round(mp.x)}, ${Math.round(mp.y)}`;
+  state.lastCoord = mp;
+  updateCoordReadout();
 
   if (!state.drag) return;
   if (state.drag.mode === "pan") {
@@ -1187,6 +3034,7 @@ canvas.addEventListener("wheel", (ev) => {
   state.panX = sx - ((sx - state.panX) / state.zoom) * newZoom;
   state.panY = sy - ((sy - state.panY) / state.zoom) * newZoom;
   state.zoom = newZoom;
+  updateCoordReadout();
   render();
 }, { passive: false });
 
@@ -1211,6 +3059,7 @@ document.getElementById("gridInput").addEventListener("change", () => {
   if (!state.data) return;
   pushHistory();
   state.data.grid.pixels_per_grid = Math.max(8, Number(document.getElementById("gridInput").value) || 64);
+  hydrateControls();
   render();
   saveState();
 });
@@ -1234,9 +3083,52 @@ document.getElementById("deleteSelBtn").addEventListener("click", deleteSelected
 document.getElementById("undoBtn").addEventListener("click", undo);
 document.getElementById("fitBtn").addEventListener("click", fitView);
 
+async function triggerExport() {
+  if (!state.data) return;
+  await runWithBusy("Exporting .dd2vtt, Foundry module, Obsidian vault, and topology...", async () => {
+    const saved = await saveState();
+    if (!saved) return;
+    const res = await fetch("/api/export", { method: "POST" });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || "Export failed");
+    if (Array.isArray(body.room_polygons)) state.data.room_polygons = body.room_polygons;
+    if (Array.isArray(body.portals)) state.data.portals = body.portals;
+    if (body.wall_source) state.data.wall_source = body.wall_source;
+    hydrateControls();
+    render();
+    setStatus("Saved & exported player_map.png, map.dd2vtt, foundry_module.zip, obsidian/, and topology.json");
+  });
+}
+
+document.getElementById("exportBtn").addEventListener("click", triggerExport);
+
 window.addEventListener("keydown", (ev) => {
-  if (["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName)) return;
-  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
+  const tag = (ev.target && ev.target.tagName) || "";
+  const editing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+
+  if (ev.key === "Escape") {
+    closeDrawer();
+    toggleShortcuts(false);
+    return;
+  }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+    if (!document.getElementById("exportBtn").disabled) {
+      ev.preventDefault();
+      triggerExport();
+    }
+    return;
+  }
+  if (editing) return;
+
+  if (ev.key === "/") {
+    ev.preventDefault();
+    const filter = document.getElementById("roomFilterInput");
+    filter.focus();
+    filter.select();
+  } else if (ev.key === "?") {
+    ev.preventDefault();
+    toggleShortcuts();
+  } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
     ev.preventDefault();
     undo();
   } else if (ev.key === "Delete" || ev.key === "Backspace") {
@@ -1297,16 +3189,24 @@ async function runWithBusy(statusMsg, fn) {
       if (!b) return;
       b.disabled = b.dataset.prevDisabled === "1";
     });
-    if (state.data) document.getElementById("undoScrubBtn").disabled = !(state.data.scrub_undo_depth > 0);
+    if (state.data) {
+      document.getElementById("undoScrubBtn").disabled = !(state.data.scrub_undo_depth > 0);
+      document.getElementById("exportBtn").disabled = false;
+    }
   }
 }
 
 async function applyProjectPayload(payload, opts = {}) {
   if (!payload || !payload.has_project) {
     emptyState.classList.remove("hidden");
+    sliderBadge.classList.add("hidden");
+    document.getElementById("exportBtn").disabled = true;
+    document.getElementById("runHint").textContent = "Load PDF to enable";
+    renderRooms();
     return;
   }
   emptyState.classList.add("hidden");
+  sliderBadge.classList.remove("hidden");
   state.data = payload;
   hydrateControls();
   renderRooms();
@@ -1403,27 +3303,10 @@ document.getElementById("candidateSelect").addEventListener("change", async (ev)
   });
 });
 
-document.getElementById("exportBtn").addEventListener("click", async () => {
-  if (!state.data) return;
-  await runWithBusy("Exporting .dd2vtt, Foundry module, Obsidian vault, and topology...", async () => {
-    const saved = await saveState();
-    if (!saved) return;
-    const res = await fetch("/api/export", { method: "POST" });
-    const body = await res.json();
-    if (!res.ok) throw new Error(body.detail || "Export failed");
-    if (Array.isArray(body.room_polygons)) state.data.room_polygons = body.room_polygons;
-    if (Array.isArray(body.portals)) state.data.portals = body.portals;
-    if (body.wall_source) state.data.wall_source = body.wall_source;
-    hydrateControls();
-    render();
-    setStatus("Saved & exported player_map.png, map.dd2vtt, foundry_module.zip, obsidian/, and topology.json");
-  });
-});
-
 document.getElementById("foundryPushForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const resEl = document.getElementById("foundryPushResult");
-  resEl.className = "push-status";
+  resEl.className = "inline-alert";
   if (!state.data) {
     resEl.textContent = "Load a PDF project before pushing to Foundry.";
     resEl.classList.add("err");
@@ -1464,15 +3347,59 @@ document.getElementById("foundryPushForm").addEventListener("submit", async (ev)
     setStatus(summary);
   });
 });
+
 document.getElementById("foundryBaseUrl").addEventListener("input", (ev) => {
   ev.target.removeAttribute("aria-invalid");
 });
 
+async function loadHealth() {
+  const seg = document.getElementById("telemAccel");
+  try {
+    const res = await fetch("/api/health");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const h = await res.json();
+    const ver = h.version ? `v${h.version}` : "v1.3.0";
+    document.getElementById("brandVer").textContent = ver;
+    document.getElementById("envVersion").textContent = ver;
+    if (h.cuda) {
+      seg.className = "telem-seg telem-ok";
+      seg.innerHTML = '<span class="telem-dot"></span>CUDA READY';
+      document.getElementById("envAccel").textContent = h.gpu || "CUDA";
+    } else {
+      seg.className = "telem-seg telem-warn";
+      seg.innerHTML = '<span class="telem-dot"></span>CPU MODE';
+      document.getElementById("envAccel").textContent = "CPU / Telea";
+    }
+    document.getElementById("envDetails").textContent = [
+      "DelveForge Workbench (Booyaka Design System v3)",
+      "Author: Christo Bosch / Booyaka101",
+      `Version: ${ver}`,
+      `Accelerator: ${h.cuda ? (h.gpu || "CUDA GPU") : "CPU (no CUDA detected)"}`,
+      `Project loaded: ${h.has_project ? "yes" : "no"}`,
+      "Runtime: offline-first, zero CDN",
+      'Theme key: localStorage["booyaka:theme"]',
+    ].join("\n");
+  } catch (err) {
+    seg.className = "telem-seg telem-err";
+    seg.innerHTML = '<span class="telem-dot"></span>OFFLINE';
+    document.getElementById("envAccel").textContent = "Unreachable";
+    const note = document.getElementById("envHealthNote");
+    note.className = "inline-alert err";
+    note.textContent = `Health check failed: ${err?.message || String(err)}`;
+  }
+}
+
 (async () => {
+  syncThemeUI();
   resizeCanvas();
-  const res = await fetch("/api/state");
-  const body = await res.json();
-  await applyProjectPayload(body);
+  loadHealth();
+  try {
+    const res = await fetch("/api/state");
+    const body = await res.json();
+    await applyProjectPayload(body);
+  } catch (err) {
+    setStatus(`State load error: ${err?.message || String(err)}`, true);
+  }
 })();
 </script>
 </body>

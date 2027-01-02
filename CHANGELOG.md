@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 - 2027-01-02
+
+- Applied the Booyaka Design System v3 theme (Pure Paper light / Crisp Obsidian dark with Signal Terracotta accent) to the local workbench (`static/index.html`) with zero CDN dependencies and flat neutral disabled CTAs.
+- Added the 46px Top Instrument Bar, inline hairline telemetry ledger (`MAP`, `GRID`, `WALLS`, `DOORS`, `REGIONS`, `LIGHTS`, `SOURCE`, `INPAINT`), structured rail sections (`01 / SOURCE` through `07 / FOUNDRY V14 PUSH`), and a dedicated `Topology & Exports` stage tab with a room polygon ledger table.
+- Added `booyaka:theme` persistence in `localStorage`, `prefers-color-scheme` fallback, same-origin `postMessage` theme sync, and `?embed=1` chrome suppression.
+- Added the Environment Diagnostics slide-over drawer wired to `/api/health`, a keyboard shortcuts popover, and bindings for `Ctrl+Enter`, `/`, `?`, `Esc`, `Ctrl+Z`, and `Del` while preserving all existing canvas editing, light glow clipping, and Foundry v14 push controls.
+
 ## 1.2.0 - 2027-01-01
 
 - Populated Universal VTT (`.dd2vtt`) `lights` array in `build_dd2vtt_payload()` and `export_dd2vtt()` from extracted `RoomLight` sources (grid-unit positions, range converted at 5 ft per square, hex color without `#`, shadows enabled, non-finite coordinates skipped, optional `room_polygons=None` default preserved).
