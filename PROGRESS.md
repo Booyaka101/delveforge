@@ -2,7 +2,7 @@
 
 ## Current State
 
-- Version: `1.2.0`.
+- Version: `1.3.0`.
 - Verified working:
   - Python 3.12 editable install and clean wheel/sdist build.
   - Real RTX 4090 GPU end-to-end run on a 4-page scanned dungeon PDF (`PaddleOCR-VL-1.8`, `PP-DocLayoutV4` with `use_layout_deform=True`, `Sam2.1-hiera-large`, and `Big-LaMa` coexisting in one process via `nvidia-cudnn-cu12==9.10.2.21`).
@@ -36,6 +36,7 @@
     - `pipeline.py` and `server.py`: fixed `export_from_state()` to always recompute room topology and rewrite `topology.json` plus `state["portals"]`, extracted shared `resolve_vector_geometry()` so `POST /api/retrace` preserves `wall_source="pdf_vector"` (with `use_vector_walls` opt-out), registered `GET /api/download/topology`, and staged `POST /api/upload` into a temp directory with backup rollback and path rebasing (including `ingest.pdf_path`).
     - `pdf_ingest.py`: dropped the chained PyMuPDF traceback reference in `open_pdf()` so Windows releases corrupt PDF file handles immediately before stage cleanup.
     - `static/index.html`: added `wall_source` and region/light counts in `#projectMeta`, `Vector Walls` toggle, `Regions & Lights` canvas overlay with `Path2D`-clipped light glows, `topology.json` download link, save-before-export guard, and collapsible `Foundry v14 Push` form (`dry_run` on by default).
+11. v1.3.0 workbench redesign (`static/index.html`): applied Booyaka Design System v3 (Pure Paper / Crisp Obsidian + Signal Terracotta), Top Instrument Bar, inline telemetry ledger, `Topology & Exports` room polygon table, Environment Diagnostics drawer wired to `/api/health`, keyboard shortcuts popover, `booyaka:theme` persistence, `postMessage` sync, and `?embed=1` mode.
 
 ### What Did We Miss (Brief vs Build Line-by-Line)
 - Single-PDF dungeon/location scope, `pyproject.toml`, `cli.py`, `pdf_ingest.py`, `room_parser.py`, `map_scrub.py`, `wall_trace.py`, `exporters.py`, `server.py`, `static/index.html`, `tests/test_pipeline.py`: all implemented and verified.

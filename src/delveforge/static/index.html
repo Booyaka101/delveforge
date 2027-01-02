@@ -1552,7 +1552,7 @@
         <span class="brand-name">delveforge</span>
         <span class="brand-sep" aria-hidden="true">/</span>
         <span class="brand-sub">WORKBENCH</span>
-        <span class="brand-ver" id="brandVer">v1.2.0</span>
+        <span class="brand-ver" id="brandVer">v1.3.0</span>
       </div>
 
       <nav class="topbar-tabs" role="tablist" aria-label="Workbench view">
@@ -1974,7 +1974,7 @@
     </div>
     <div class="drawer-summary">
       <div class="drawer-stat"><span class="drawer-stat-k">Accelerator</span><span class="drawer-stat-v" id="envAccel">Checking...</span></div>
-      <div class="drawer-stat"><span class="drawer-stat-k">Version</span><span class="drawer-stat-v" id="envVersion">v1.2.0</span></div>
+      <div class="drawer-stat"><span class="drawer-stat-k">Version</span><span class="drawer-stat-v" id="envVersion">v1.3.0</span></div>
     </div>
     <div class="drawer-body">
       <div class="inline-alert ok" id="envHealthNote">Connected to local loopback workbench.</div>
@@ -3358,7 +3358,7 @@ async function loadHealth() {
     const res = await fetch("/api/health");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const h = await res.json();
-    const ver = h.version ? `v${h.version}` : "v1.2.0";
+    const ver = h.version ? `v${h.version}` : "v1.3.0";
     document.getElementById("brandVer").textContent = ver;
     document.getElementById("envVersion").textContent = ver;
     if (h.cuda) {
